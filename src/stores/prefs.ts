@@ -26,7 +26,7 @@ export const usePrefs = create<Prefs>()(
       set: (p) => set(p),
     }),
     {
-      name: 'broi-prefs',
+      name: 'smqtai-prefs',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ set: _, ...rest }) => rest,
     },

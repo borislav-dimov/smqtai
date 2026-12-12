@@ -1,9 +1,9 @@
 # Minimal local config; run `supabase init` to get the full template if needed.
-project_id = "broi"
+project_id = "smqtai"
 
 [auth]
-site_url = "broi://"
-additional_redirect_urls = ["broi://auth-callback", "exp://**"]
+site_url = "smqtai://"
+additional_redirect_urls = ["smqtai://auth-callback", "exp://**"]
 
 [auth.email]
 enable_confirmations = true

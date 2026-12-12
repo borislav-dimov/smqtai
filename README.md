@@ -1,4 +1,4 @@
-# broi.
+# смятай.
 
 Receipt and spending app for iOS and Android (Expo SDK 58, React Native 0.88, Expo Router, Supabase).
 
@@ -33,9 +33,9 @@ cp .env.example .env    # then fill in the two EXPO_PUBLIC_ values
    `scan-receipt` reads uploaded receipt photos; `find-offers` uses Google Search grounding to look for cheaper prices on products bought on 3+ receipts in 90 days (cached 7 days per product).
    It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the Edge runtime. They are never in the app.
 3. Auth → URL configuration: add these redirect URLs:
-   - `broi://auth-callback`
-   - `exp+broi://**` and `exp://**` (dev builds)
-4. Auth → Email: keep "Confirm email" on. Confirmation and reset links open `broi://auth-callback` (PKCE), which signs the user in. Open them on the device that started the flow.
+   - `smqtai://auth-callback`
+   - `exp+smqtai://**` and `exp://**` (dev builds)
+4. Auth → Email: keep "Confirm email" on. Confirmation and reset links open `smqtai://auth-callback` (PKCE), which signs the user in. Open them on the device that started the flow.
 
 `supabase/config.toml` holds the same auth settings for `supabase start` (local stack).
 

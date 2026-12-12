@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { Text } from '@/components/ui/Text';
+import { brand } from '@/config/brand';
 import { isScanning, useDeleteReceipt, useReceipt, useRescan } from '@/features/receipts/api';
 import { ItemSheet, TotalSheet } from '@/features/receipts/EditSheets';
 import { errorKey } from '@/lib/errors';
@@ -128,7 +129,7 @@ export default function ReceiptScreen() {
               <Mono style={[styles.center, styles.muted]}>
                 {t('receipt.count', { n: r.items.length })} · #{r.id.slice(0, 8).toUpperCase()}
               </Mono>
-              <Mono style={[styles.center, styles.brand]}>broi.</Mono>
+              <Mono style={[styles.center, styles.brand]}>{brand.name}</Mono>
             </Paper>
           )}
 

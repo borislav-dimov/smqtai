@@ -1,4 +1,4 @@
--- broi. initial schema: accounts, receipts foundation, RLS and private storage.
+-- смятай. initial schema: accounts, receipts foundation, RLS and private storage.
 -- Money is always integer minor units (bigint); quantities are exact numeric.
 
 -- ---------------------------------------------------------------------------
