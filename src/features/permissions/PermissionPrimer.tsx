@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { Text } from '@/components/ui/Text';
+import { useCategoryBudgets } from '@/features/budget/api';
 import { requestBudgetNotifications } from '@/features/budget/BudgetAlerts';
 import { useAccount } from '@/features/settings/api';
 import { useT, type TKey } from '@/lib/i18n';
@@ -22,7 +23,8 @@ type Need = { camera: boolean; location: boolean; notify: boolean };
 export function PermissionPrimer() {
   const { t, lang } = useT();
   const account = useAccount();
-  const hasBudget = !!account.data?.settings?.monthly_budget_minor;
+  const categoryBudgets = useCategoryBudgets().q.data;
+  const hasBudget = !!account.data?.settings?.monthly_budget_minor || !!categoryBudgets?.length;
   const [need, setNeed] = useState<Need | null>(null);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);

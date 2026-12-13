@@ -6,6 +6,8 @@ import { GlassTabBar } from '@/components/navigation/GlassTabBar';
 import type { BlurTargetRef } from '@/components/ui/GlassSurface';
 import { BudgetAlerts } from '@/features/budget/BudgetAlerts';
 import { PermissionPrimer } from '@/features/permissions/PermissionPrimer';
+import { RecapReminder } from '@/features/recap/RecapReminder';
+import { DueExpenses } from '@/features/repeating/api';
 
 // Android blurs a BlurTargetView that sits beside the glass, so each tab screen is one and the
 // tab bar (a sibling of the screens) blurs whichever is focused.
@@ -44,6 +46,8 @@ export default function TabsLayout() {
     </Tabs>
     <PermissionPrimer />
     <BudgetAlerts />
+    <DueExpenses />
+    <RecapReminder />
     </>
   );
 }

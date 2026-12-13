@@ -28,9 +28,9 @@ cp .env.example .env    # then fill in the two EXPO_PUBLIC_ values
 2. Deploy the functions and set the Gemini key (server-side only, never in `.env`):
    ```bash
    supabase secrets set GEMINI_API_KEY=your-key        # optional: GEMINI_MODEL (default gemini-3.8-flash)
-   supabase functions deploy delete-account scan-receipt find-offers
+   supabase functions deploy delete-account scan-receipt find-offers monthly-recap
    ```
-   `scan-receipt` reads uploaded receipt photos; `find-offers` uses Google Search grounding to look for cheaper prices on products bought on 3+ receipts in 90 days (cached 7 days per product).
+   `scan-receipt` reads uploaded receipt photos; `find-offers` uses Google Search grounding to look for cheaper prices on products bought on 3+ receipts in 90 days (cached 7 days per product); `monthly-recap` writes a short summary of a finished month from percentages and product names, never amounts (stored per month).
    It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the Edge runtime. They are never in the app.
 3. Auth → URL configuration: add these redirect URLs:
    - `smqtai://auth-callback`
@@ -94,7 +94,7 @@ src/lib/            supabase client (chunked SecureStore session), i18n, money, 
 src/locales/        en.ts, bg.ts (bg is type-checked against en, so a missing key fails tsc)
 src/stores/prefs.ts Zustand + AsyncStorage: onboarding flag, language, theme (non-sensitive only)
 src/theme/          colour tokens, type scale, spacing
-supabase/           migrations, functions (delete-account, scan-receipt, find-offers), tests/rls-check.mjs
+supabase/           migrations, functions (delete-account, scan-receipt, find-offers, monthly-recap), tests/rls-check.mjs
 ```
 
 ## Money rules

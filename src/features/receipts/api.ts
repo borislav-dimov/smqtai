@@ -5,6 +5,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { CategoryKey } from '@/config/categories';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { approxLocation } from '@/features/permissions/PermissionPrimer';
+import { localDay } from '@/lib/dates';
 import { likePattern } from '@/lib/search';
 import { supabase } from '@/lib/supabase';
 import type { CategoryItem, OffersResult, ReceiptDetail, ReceiptItem, ReceiptRow, RecurringItem } from '@/types/db';
@@ -293,6 +294,7 @@ export function useRescan() {
 /**
  * Fixes or removes one misread line. When the receipt total was the sum of its items,
  * the total follows the correction; a total the user set separately is left alone.
+ * A changed category is remembered for that product, so later scans use it.
  */
 export function useEditItem(receipt: ReceiptDetail) {
   const qc = useQueryClient();
@@ -306,13 +308,19 @@ export function useEditItem(receipt: ReceiptDetail) {
       patch: Pick<ReceiptItem, 'name_original' | 'quantity' | 'total_price_minor'> | null;
       category?: CategoryKey;
     }) => {
+      const category_id = category && (await categoryId(category));
+      // Remembered first: if the next step fails, saving again repeats both.
+      if (category_id && item.name_normalized) {
+        const { error: ruleErr } = await supabase.from('category_rules').upsert({ item_key: item.name_normalized, category_id }, { onConflict: 'owner_id,item_key' });
+        if (ruleErr) throw ruleErr;
+      }
       const { error } = patch
         ? await supabase
             .from('receipt_items')
             .update({
               ...patch,
               unit_price_minor: Math.round(patch.total_price_minor / patch.quantity),
-              ...(category && { category_id: await categoryId(category) }),
+              ...(category_id && { category_id }),
             })
             .eq('id', item.id)
         : await supabase.from('receipt_items').delete().eq('id', item.id);
@@ -380,7 +388,7 @@ export function useKeepDuplicate() {
 export function useAddExpense() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (e: { id: string; name: string; amount: number; currency: string; date: Date; category: CategoryKey }) => {
+    mutationFn: async (e: { id: string; name: string; amount: number; currency: string; date: Date; category: CategoryKey; repeat: boolean }) => {
       const [p_merchant_id, p_category_id] = await Promise.all([merchantId(e.name), categoryId(e.category)]);
       const { error } = await supabase.rpc('add_expense', {
         p_id: e.id,
@@ -390,9 +398,12 @@ export function useAddExpense() {
         p_purchased_at: e.date.toISOString(),
         p_merchant_id,
         p_category_id,
+        ...(e.repeat && { p_repeat_from: localDay(e.date) }),
       });
       if (__DEV__ && error) console.warn('Add expense failed:', error.code, error.message);
       if (error) throw error;
+      // Fills the months since a past date now. If it fails, the next app start does it.
+      if (e.repeat) await supabase.rpc('add_due_expenses', { p_today: localDay(new Date()) });
       return e.id;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),

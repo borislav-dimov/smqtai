@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { BudgetLevels } from '@/lib/budget';
 
 export type Language = 'en' | 'bg';
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -11,8 +12,8 @@ type Prefs = {
   onboardingDone: boolean;
   language: Language;
   theme: ThemePref;
-  /** Highest budget alert already shown; key is user and month. */
-  budgetAlert: { key: string; level: 0 | 80 | 100 } | null;
+  /** Budget alerts already shown, per budget; key is user and month. */
+  budgetAlerts: { key: string; levels: BudgetLevels } | null;
   set: (p: Partial<Omit<Prefs, 'set'>>) => void;
 };
 
@@ -25,7 +26,7 @@ export const usePrefs = create<Prefs>()(
       onboardingDone: false,
       language: deviceLanguage,
       theme: 'light',
-      budgetAlert: null,
+      budgetAlerts: null,
       set: (p) => set(p),
     }),
     {

@@ -13,8 +13,9 @@ import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
 import { CATEGORIES } from '@/config/categories';
 import { useRates } from '@/features/rates/api';
+import { monthKey } from '@/features/recap/api';
 import { useMonthReceiptTotals, useReceipts, useReceiptTotals } from '@/features/receipts/api';
-import { useCategorySums } from '@/features/receipts/totals';
+import { useCategorySums, useMonthSums } from '@/features/receipts/totals';
 import { useAccount } from '@/features/settings/api';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale, sumInCurrency } from '@/lib/money';
@@ -82,6 +83,8 @@ export default function Home() {
         <RoundAction icon={BarChart3} label={t('tabs.insights')} onPress={() => router.navigate('/insights')} />
       </View>
 
+      <RecapCard />
+
       <Card title={t('home.recent')} action={recent.data?.length ? { label: t('home.seeAll'), onPress: () => router.navigate('/receipts') } : undefined}>
         {recent.isError ? (
           <Retry onPress={() => recent.refetch()} />
@@ -96,6 +99,23 @@ export default function Home() {
 
       <InsightsCard spent={sum?.total ?? null} />
     </ScreenContainer>
+  );
+}
+
+/** Points to last month's recap during the first week of a month. */
+function RecapCard() {
+  const { t, lang } = useT();
+  const now = new Date();
+  const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const { sums } = useMonthSums(last, 1);
+  if (now.getDate() > 7 || !sums[0]) return null;
+  const month = new Intl.DateTimeFormat(intlLocale(lang), { month: 'long' }).format(last);
+  return (
+    <Card title={t('recap.title', { month })} action={{ label: t('recap.open'), onPress: () => router.push({ pathname: '/recap/[month]', params: { month: monthKey(1) } }) }}>
+      <Text variant="callout" color="textSecondary" style={styles.recap}>
+        {t('recap.teaser')}
+      </Text>
+    </Card>
   );
 }
 
@@ -244,6 +264,7 @@ const styles = StyleSheet.create({
   action: { alignItems: 'center', gap: space.sm, minWidth: 80 },
   circle: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
   skeletonList: { height: 120, borderRadius: radius.md, marginVertical: space.md },
+  recap: { paddingBottom: space.sm },
   insight: { gap: space.md, paddingVertical: space.md },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

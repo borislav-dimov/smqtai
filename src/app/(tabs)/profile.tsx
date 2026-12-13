@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
-import { Coins, Globe, Palette, Wallet } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { ChartPie, Coins, Globe, Palette, Repeat, Wallet } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
@@ -134,8 +135,9 @@ export default function Profile() {
             setBudgetError(false);
             setSheet('budget');
           }}
-          last
         />
+        <ListRow icon={ChartPie} iconColor="#BF5AF2" label={t('budgets.title')} onPress={() => router.push('/budgets')} />
+        <ListRow icon={Repeat} iconColor="#0FA3B1" label={t('repeating.title')} onPress={() => router.push('/repeating')} last />
       </Section>
 
       <Section>

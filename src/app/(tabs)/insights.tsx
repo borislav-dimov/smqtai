@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { BarChart3, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Repeat } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
@@ -5,10 +6,13 @@ import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
 import { CATEGORIES } from '@/config/categories';
+import { useCategoryBudgets } from '@/features/budget/api';
+import { monthKey } from '@/features/recap/api';
 import { useOffers, useRecurringItems } from '@/features/receipts/api';
 import { useCategorySums, useMonthSums } from '@/features/receipts/totals';
 import { useT } from '@/lib/i18n';
@@ -164,6 +168,9 @@ function MonthChart({ ago, onSelect }: { ago: number; onSelect: (ago: number) =>
               );
             })}
           </ScrollView>
+          {ago > 0 && current > 0 && (
+            <PrimaryButton title={t('recap.see', { month: monthName(ago) })} variant="plain" onPress={() => router.push({ pathname: '/recap/[month]', params: { month: monthKey(ago) } })} />
+          )}
         </>
       )}
       <MonthCalendar visible={calendar} ago={ago} onClose={() => setCalendar(false)} onSelect={(a) => (onSelect(a), setCalendar(false))} />
@@ -258,10 +265,11 @@ function ByCategory({ ago }: { ago: number }) {
   const { t, lang } = useT();
   const c = useColors();
   const { sorted, excluded, q, currency } = useCategorySums(ago);
+  const { budgets } = useCategoryBudgets();
   const max = sorted[0]?.[1] ?? 1;
 
   return (
-    <Card title={t('insights.byCategory')}>
+    <Card title={t('insights.byCategory')} action={{ label: t('budgets.short'), onPress: () => router.push('/budgets') }}>
       {q.isPending ? (
         <ActivityIndicator style={styles.pad} />
       ) : q.isError ? (
@@ -270,8 +278,18 @@ function ByCategory({ ago }: { ago: number }) {
         <EmptyState icon={BarChart3} title={t('insights.empty.title')} body={t('insights.noMonth')} />
       ) : (
         <View style={styles.bars}>
-          {sorted.map(([k, v]) => (
-            <View key={k} style={styles.bar} accessible accessibilityLabel={`${t(`cat.${k}`)}, ${formatMoney(v, currency, lang)}`}>
+          {sorted.map(([k, v]) => {
+            // Budgets are for the current month; past months only show what was spent.
+            const budget = ago === 0 ? budgets[k] : undefined;
+            const left = budget === undefined ? null : budget - v;
+            const note =
+              budget === undefined || left === null
+                ? null
+                : left >= 0
+                  ? t('home.budgetLeft', { amount: formatMoney(left, currency, lang), budget: formatMoney(budget, currency, lang) })
+                  : t('home.budgetOver', { amount: formatMoney(-left, currency, lang) });
+            return (
+            <View key={k} style={styles.bar} accessible accessibilityLabel={[t(`cat.${k}`), formatMoney(v, currency, lang), note].filter(Boolean).join(', ')}>
               <View style={styles.barHead}>
                 <Text variant="callout">{t(`cat.${k}`)}</Text>
                 <Text variant="callout" numeric>
@@ -281,8 +299,14 @@ function ByCategory({ ago }: { ago: number }) {
               <View style={[styles.track, { backgroundColor: c.field }]}>
                 <View style={[styles.fill, { width: `${(v / max) * 100}%`, backgroundColor: CATEGORIES[k].color }]} />
               </View>
+              {note && (
+                <Text variant="footnote" color={left !== null && left < 0 ? 'danger' : 'textSecondary'}>
+                  {note}
+                </Text>
+              )}
             </View>
-          ))}
+            );
+          })}
           {excluded && (
             <Text variant="caption" color="textSecondary">
               {t('insights.otherCurrencies')}

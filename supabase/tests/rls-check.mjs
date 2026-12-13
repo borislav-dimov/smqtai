@@ -71,6 +71,42 @@ if (exp[0]?.items !== 1 || exp[0]?.status !== 'processed') { console.log('FAIL: 
 await as(A, `update receipts set status = 'duplicate' where id = '${EXP}'`);
 await db.exec(`reset role; set role anon;`);
 try { await db.query(expense('null')); console.log('FAIL (allowed): anon add_expense'); process.exitCode = 1; } catch { console.log('ok blocked: anon add_expense'); }
+// Repeating expenses: missed months are filled in once, the 31st survives short months, deleted copies stay deleted.
+const check = (ok, label, got) => { console.log(ok ? 'ok:' : 'FAIL:', label, got ?? ''); if (!ok) process.exitCode = 1; };
+const REP = '44444444-4444-4444-4444-444444444444';
+const repeat = `select add_expense('${REP}', 'Flat', 70000, 'EUR', '2026-01-31T10:00Z', null, null, '2026-01-31')`;
+await as(A, repeat);
+await as(A, repeat);
+const due = async (uid, day) => (await as(uid, `select add_due_expenses('${day}') n`)).rows[0].n;
+check((await due(B, '2026-04-30')) === 0, 'B cannot run A repeating expenses');
+check((await due(A, '2026-04-30')) === 3, 'three missed months added');
+check((await due(A, '2026-04-30')) === 0, 'nothing added twice');
+const flat = `from receipts r join receipt_items i on i.receipt_id = r.id where i.name_original = 'Flat'`;
+const days = (await as(A, `select to_char(r.purchased_at at time zone 'UTC', 'MM-DD') d ${flat} order by r.purchased_at`)).rows.map((x) => x.d);
+check(days.join() === '01-31,02-28,03-31,04-30', 'month ends', days.join());
+await as(A, `delete from receipts where id in (select r.id ${flat} and r.purchased_at > '2026-04-01')`);
+check((await due(A, '2026-04-30')) === 0, 'deleted copy stays deleted');
+await due(A, '2100-01-01');
+check((await as(A, `select max(purchased_at) < now() + interval '3 days' ok from receipts`)).rows[0].ok, 'future days are capped');
+await expectFail(A, `insert into repeating_expenses (name, amount_minor, currency, category_id, day, next_on) values ('x', 1, 'EUR', '${catB}', 1, '2026-01-01')`, 'A repeats into B category');
+// Category corrections, category budgets and recaps.
+await expectFail(A, `insert into category_rules (item_key, category_id) values ('milk 1l', '${catB}')`, 'A rule uses B category');
+const catA = (await as(A, `insert into categories (name, monthly_budget_minor, budget_currency) values ('drinks', 5000, 'EUR') returning id`)).rows[0].id;
+await as(A, `insert into category_rules (item_key, category_id) values ('milk 1l', '${catA}')`);
+await as(A, `insert into monthly_recaps (month, facts, summary) values ('2026-11', '{}', 'ok')`);
+check(Number((await as(B, `select (select count(*) from category_rules) + (select count(*) from monthly_recaps) + (select count(*) from repeating_expenses) n`)).rows[0].n) === 0, 'B sees none of A rules, recaps, repeating');
+await expectFail(A, `update categories set budget_currency = null where id = '${catA}'`, 'budget without currency');
+// Price rises: 250 -> 230 -> 300 is a rise over the last price before the period; a tenfold jump is a misread.
+for (const [key, at, price] of [['rise', '2026-10-05', 250], ['rise', '2026-10-20', 230], ['rise', '2026-11-10', 300], ['drop', '2026-10-05', 300], ['drop', '2026-11-05', 200], ['misread', '2026-10-05', 100], ['misread', '2026-11-05', 1000]]) {
+  const id = (await as(A, `insert into receipts (purchased_at, currency, total_minor, status) values ('${at}', 'EUR', ${price}, 'processed') returning id`)).rows[0].id;
+  await as(A, `insert into receipt_items (receipt_id, name_original, name_normalized, unit_price_minor, total_price_minor) values ('${id}', 'X', '${key}', ${price}, ${price})`);
+}
+const rises = (await as(A, `select * from price_rises('2026-11-01', '2026-12-01')`)).rows;
+check(rises.length === 1 && rises[0].item_key === 'rise' && Number(rises[0].old_minor) === 230 && Number(rises[0].new_minor) === 300, 'price rises', JSON.stringify(rises, (_, v) => (typeof v === 'bigint' ? Number(v) : v)));
+check((await as(B, `select * from price_rises('2026-11-01', '2026-12-01')`)).rows.length === 0, 'B sees no A price rises');
+await db.exec(`reset role; set role anon;`);
+for (const q of [`select add_due_expenses('2026-04-30')`, `select * from price_rises('2026-11-01', '2026-12-01')`, `select * from monthly_recaps`])
+  try { await db.query(q); check(false, `anon: ${q}`); } catch { console.log('ok blocked: anon', q); }
 await as(A, `insert into price_offers (item_key, offers) values ('milk 1l', '[]')`);
 console.log('B sees A offers:', (await as(B, `select count(*) from price_offers`)).rows[0].count);
 await expectFail(B, `insert into price_offers (owner_id, item_key) values ('${A}', 'x')`, 'B writes A offers');

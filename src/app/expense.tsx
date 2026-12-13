@@ -28,6 +28,7 @@ export default function Expense() {
   const [name, setName] = useState('');
   const [category, setCategory] = useState<CategoryKey>('other');
   const [currency, setCurrency] = useState<string>(account.data?.settings?.currency ?? 'EUR');
+  const [repeat, setRepeat] = useState<'once' | 'monthly'>('once');
   const [date, setDate] = useState(() => new Date());
   const [bad, setBad] = useState<'amount' | 'name' | null>(null);
 
@@ -36,7 +37,7 @@ export default function Expense() {
     if (!minor) return setBad('amount');
     if (!name.trim()) return setBad('name');
     add.mutate(
-      { id, name, amount: minor, currency, date, category },
+      { id, name, amount: minor, currency, date, category, repeat: repeat === 'monthly' },
       { onSuccess: () => router.replace({ pathname: '/receipt/[id]', params: { id } }), onError: (e) => Alert.alert(t(errorKey(e))) },
     );
   };
@@ -71,6 +72,15 @@ export default function Expense() {
           options={(Object.keys(CATEGORIES) as CategoryKey[]).map((k) => ({ value: k, label: t(`cat.${k}`), color: CATEGORIES[k].color }))}
         />
         <DateField label={t('receipt.date')} value={date} onChange={setDate} />
+        <ChipField
+          label={t('repeating.label')}
+          value={repeat}
+          onSelect={setRepeat}
+          options={[
+            { value: 'once', label: t('repeating.once') },
+            { value: 'monthly', label: t('repeating.monthly') },
+          ]}
+        />
         <ChipField label={t('setup.currency')} value={currency} onSelect={setCurrency} options={CURRENCIES.map((x) => ({ value: x as string, label: x }))} />
       </View>
     </ScreenContainer>

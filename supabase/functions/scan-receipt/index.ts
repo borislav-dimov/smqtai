@@ -105,9 +105,10 @@ serve('scan-receipt', async (req) => {
     const { data: file } = await db.from('receipt_files').select('storage_path, mime_type').eq('receipt_id', receiptId).limit(1).maybeSingle();
     if (!file) return await fail('no_file');
     // Download the photo and load known product names at the same time.
-    const [{ data: blob, error: dlErr }, { data: known }] = await Promise.all([
+    const [{ data: blob, error: dlErr }, { data: known }, { data: rules }] = await Promise.all([
       db.storage.from('receipts').download(file.storage_path),
       db.from('receipt_items').select('name_normalized').not('name_normalized', 'is', null).order('created_at', { ascending: false }).limit(400),
+      db.from('category_rules').select('item_key, category:categories(name)'),
     ]);
     if (dlErr || !blob) return await fail('no_file');
     const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -118,8 +119,10 @@ serve('scan-receipt', async (req) => {
       return await fail('not_receipt');
     }
 
-    // Known product names let the model reuse the exact key, so repeat purchases match.
-    const keys = [...new Set((known ?? []).map((k) => k.name_normalized as string))].slice(0, 200);
+    // Categories the user corrected by hand win over the model's choice.
+    const corrected = new Map((rules ?? []).map((r) => [r.item_key as string, (r.category as unknown as { name: string }).name]));
+    // Known product names let the model reuse the exact key, so repeat purchases and corrections match.
+    const keys = [...new Set([...corrected.keys(), ...(known ?? []).map((k) => k.name_normalized as string)])].slice(0, 200);
 
     const prompt = [
       'Extract this shopping receipt. Amounts are strings exactly as printed (decimal point or comma).',
@@ -149,7 +152,7 @@ serve('scan-receipt', async (req) => {
     const money = (s: string | null) => (s === null ? null : toMinor(s, cur));
 
     const items = x.items
-      .map((i) => ({ ...i, qty: Number(i.quantity.replace(',', '.')) || 1, unit: money(i.unit_price), line: money(i.total_price) }))
+      .map((i) => ({ ...i, category: corrected.get(i.product.toLowerCase()) ?? i.category, qty: Number(i.quantity.replace(',', '.')) || 1, unit: money(i.unit_price), line: money(i.total_price) }))
       .filter((i) => i.qty > 0 && i.qty < 1e6 && i.unit !== null && i.unit >= 0 && i.line !== null);
     const total = money(x.total) ?? items.reduce((s, i) => s + i.line!, 0);
     if (total < 0) return await fail('not_receipt');
