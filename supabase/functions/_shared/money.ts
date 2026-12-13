@@ -18,3 +18,16 @@ export function receiptCurrency(read: string | null, fallback: string, purchased
   const currency = read ?? fallback;
   return currency === 'BGN' && Date.parse(purchasedAt) >= Date.parse('2026-01-01T00:00:00+02:00') ? 'EUR' : currency;
 }
+
+/** Integer minor units -> "12.34" for the currency. */
+export const fromMinor = (minor: number, currency: string) => (minor / 10 ** FRACTION(currency)).toFixed(FRACTION(currency));
+
+/** Same rule as `convert` in src/lib/money.ts: fixed rate for BGN, otherwise `rates` per 1 EUR. Null when a rate is missing. */
+export function convertMinor(minor: number, from: string, to: string, rates: Record<string, number>): number | null {
+  if (from === to) return minor;
+  const perEur = (c: string) => (c === 'EUR' ? 1 : c === 'BGN' ? 1.95583 : rates[c]);
+  const a = perEur(from);
+  const b = perEur(to);
+  if (!a || !b) return null;
+  return Math.round(((minor / 10 ** FRACTION(from)) * b * 10 ** FRACTION(to)) / a);
+}

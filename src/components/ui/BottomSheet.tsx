@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useKeyboardLift } from '@/hooks/useKeyboardLift';
 import { useT } from '@/lib/i18n';
 import { motion, space, useColors } from '@/theme';
 import { GlassSurface } from './GlassSurface';
@@ -20,7 +21,7 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
   const [mounted, setMounted] = useState(visible);
   const y = useSharedValue(height);
   const dragY = useSharedValue(0);
-  const keyboard = useAnimatedKeyboard();
+  const keyboard = useKeyboardLift();
   const sheetHeight = useSharedValue(0);
 
   if (visible && !mounted) setMounted(true);
@@ -52,36 +53,38 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
   // The sheet rises out of the bottom edge and grows into place, like Glisse's Sheet.
   const sheetStyle = useAnimatedStyle(() => {
     const p = Math.min(1, Math.max(0, y.get() / height));
-    // A tall sheet rises only until its top reaches the status bar, so its fields stay visible.
+    return { transform: [{ translateY: y.get() + dragY.get() }, { scale: 1 - p * 0.04 }] };
+  });
+  // Above the keyboard by layout, not by transform: Android sends no touches to a sheet moved up out of its gesture view,
+  // so Save would press the backdrop. A tall sheet rises only until its top reaches the status bar.
+  const areaStyle = useAnimatedStyle(() => {
     const room = Math.max(0, height - sheetHeight.get() - insets.top - space.lg);
-    return {
-      transform: [
-        { translateY: y.get() + dragY.get() - Math.min(keyboard.height.get(), room) },
-        { scale: 1 - p * 0.04 },
-      ],
-    };
+    return { bottom: Math.min(keyboard.get(), room) };
   });
   const backdropStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, (y.get() + dragY.get()) / height) }));
 
   return (
     <Modal visible={mounted} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
-      <GestureHandlerRootView style={styles.fill}>
+      {/* React events pass through a Modal to its parents; the screen behind must not scroll to a field in here. */}
+      <GestureHandlerRootView style={styles.fill} onFocus={(e) => e.stopPropagation()}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
           <Pressable style={styles.fill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} />
         </Animated.View>
-        <GestureDetector gesture={pan}>
-          <Animated.View onLayout={(e) => sheetHeight.set(e.nativeEvent.layout.height)} style={[styles.sheetWrap, { maxHeight: height * 0.85, bottom: space.sm }, sheetStyle]} accessibilityViewIsModal>
-            <GlassSurface radius={36} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom - space.sm, 0) + space.lg }]}>
-              <View style={[styles.grabber, { backgroundColor: c.border }]} />
-              {title && (
-                <Text variant="headline" accessibilityRole="header" style={styles.title}>
-                  {title}
-                </Text>
-              )}
-              {children}
-            </GlassSurface>
-          </Animated.View>
-        </GestureDetector>
+        <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, areaStyle]}>
+          <GestureDetector gesture={pan}>
+            <Animated.View onLayout={(e) => sheetHeight.set(e.nativeEvent.layout.height)} style={[styles.sheetWrap, { maxHeight: height * 0.85, bottom: space.sm }, sheetStyle]} accessibilityViewIsModal>
+              <GlassSurface radius={36} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom - space.sm, 0) + space.lg }]}>
+                <View style={[styles.grabber, { backgroundColor: c.border }]} />
+                {title && (
+                  <Text variant="headline" accessibilityRole="header" style={styles.title}>
+                    {title}
+                  </Text>
+                )}
+                {children}
+              </GlassSurface>
+            </Animated.View>
+          </GestureDetector>
+        </Animated.View>
       </GestureHandlerRootView>
     </Modal>
   );

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { BarChart3, ReceiptText, ScanLine, UserRound, type LucideIcon } from 'lucide-react-native';
+import { BarChart3, ChevronRight, MessageCircle, ReceiptText, ScanLine, UserRound, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ReceiptRow } from '@/components/finance/ReceiptRow';
@@ -97,8 +97,33 @@ export default function Home() {
         )}
       </Card>
 
+      <AssistantCard />
+
       <InsightsCard spent={sum?.total ?? null} />
     </ScreenContainer>
+  );
+}
+
+function AssistantCard() {
+  const { t } = useT();
+  const c = useColors();
+  return (
+    <SpringPressable onPress={() => router.push('/assistant')} pressedScale={0.985} accessibilityLabel={`${t('ask.title')}. ${t('ask.teaser')}`}>
+      <Card>
+        <View style={[styles.topRow, styles.ask]}>
+          <View style={[styles.tile, { backgroundColor: c.fill }]}>
+            <MessageCircle size={20} color={c.onFill} strokeWidth={2} />
+          </View>
+          <View style={styles.flex}>
+            <Text variant="callout">{t('ask.title')}</Text>
+            <Text variant="footnote" color="textSecondary">
+              {t('ask.teaser')}
+            </Text>
+          </View>
+          <ChevronRight size={20} color={c.textSecondary} strokeWidth={2} />
+        </View>
+      </Card>
+    </SpringPressable>
   );
 }
 
@@ -267,6 +292,7 @@ const styles = StyleSheet.create({
   recap: { paddingBottom: space.sm },
   insight: { gap: space.md, paddingVertical: space.md },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  ask: { paddingBottom: space.sm },
   tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   right: { alignItems: 'flex-end' },
   retry: { paddingVertical: space.md, alignItems: 'center', gap: space.xs },

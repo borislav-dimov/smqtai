@@ -86,6 +86,7 @@ function RootNavigator() {
             <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
             <Stack.Screen name="receipt/[id]" />
             <Stack.Screen name="expense" />
+            <Stack.Screen name="assistant" />
             <Stack.Screen name="repeating" />
             <Stack.Screen name="budgets" />
             <Stack.Screen name="recap/[month]" />

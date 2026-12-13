@@ -58,7 +58,7 @@ export type Grounding = { groundingChunks?: { web?: { uri?: string; title?: stri
  * One generateContent call that must answer JSON matching `schema`. Tries `models` in order and moves
  * to the next one when a model is busy (429/5xx) or slow, so one overloaded model can't stall a scan.
  */
-export async function gemini(parts: Part[], schema: object, opts: { search?: boolean; models?: string[]; timeoutMs?: number } = {}) {
+export async function gemini(parts: Part[], schema: object, opts: { search?: boolean; models?: string[]; thinking?: 'medium'; timeoutMs?: number } = {}) {
   const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) throw new Error('GEMINI_API_KEY missing');
   const models = opts.models ?? [Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash'];
@@ -78,7 +78,7 @@ export async function gemini(parts: Part[], schema: object, opts: { search?: boo
             responseJsonSchema: schema,
             temperature: 0,
             // Full Flash models think at "medium" by default, which is slow; Lite models are fast as they are.
-            ...(!model.includes('lite') && { thinkingConfig: { thinkingLevel: 'low' } }),
+            ...((opts.thinking || !model.includes('lite')) && { thinkingConfig: { thinkingLevel: opts.thinking ?? 'low' } }),
           },
         }),
       });
