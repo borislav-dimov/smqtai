@@ -3,7 +3,9 @@
 import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
 import { z } from 'npm:zod@4';
 import { authed, CATEGORIES, gemini, HttpError, json, logError, serve, toMinor } from '../_shared/common.ts';
+import { samePurchase } from '../_shared/duplicates.ts';
 import { sniffMime } from '../_shared/files.ts';
+import { receiptCurrency } from '../_shared/money.ts';
 
 const Body = z.object({ receipt_id: z.uuid(), tz_offset_minutes: z.number().int().min(-840).max(840).default(0) });
 
@@ -40,7 +42,7 @@ const SCHEMA = {
     merchant_name: { ...nullable('string'), description: 'store or chain name as printed' },
     merchant_address: nullable('string'),
     purchased_at: { ...nullable('string'), description: 'local date and time printed on the receipt, format YYYY-MM-DDTHH:mm' },
-    currency: { ...nullable('string'), description: 'ISO 4217 code, e.g. EUR or BGN' },
+    currency: { ...nullable('string'), description: 'ISO 4217 code of the currency printed next to the amounts; null if none is printed. Never guess it from the country or language' },
     subtotal: nullable('string'),
     tax: nullable('string'),
     discount: { ...nullable('string'), description: 'total of all discounts, as a positive amount' },
@@ -81,16 +83,16 @@ serve('scan-receipt', async (req) => {
     .from('receipts')
     .update({ scan_started_at: new Date().toISOString(), status: 'pending' })
     .eq('id', receiptId)
-    .neq('status', 'processed')
+    .in('status', ['pending', 'failed'])
     .or(`scan_started_at.is.null,scan_started_at.lt."${cutoff}"`)
-    .select('id, created_at');
+    .select('id, created_at, currency');
   if (claimErr) throw claimErr;
   const receipt = claimed?.[0];
   if (!receipt) {
     // Not claimed: tell apart "gone", "already done" (a retry after a lost reply) and "still being read".
     const { data: other } = await db.from('receipts').select('status').eq('id', receiptId).maybeSingle();
     if (!other) throw new HttpError(404, 'not_found');
-    if (other.status === 'processed') return json({ ok: true });
+    if (other.status === 'processed' || other.status === 'duplicate') return json({ ok: true });
     throw new HttpError(409, 'busy');
   }
 
@@ -122,6 +124,7 @@ serve('scan-receipt', async (req) => {
     const prompt = [
       'Extract this shopping receipt. Amounts are strings exactly as printed (decimal point or comma).',
       'Skip lines that are not purchased products (payment, change, loyalty points, VAT summaries); fold line discounts into the product line total.',
+      'Bulgaria has used the euro since 1 January 2026. If amounts are printed in both euro and leva, use only the euro ones.',
       keys.length ? `Products this user bought before; if a line is one of them, use exactly this text as "product":\n${keys.join('\n')}` : '',
     ].join('\n');
 
@@ -132,17 +135,8 @@ serve('scan-receipt', async (req) => {
     });
     const r = Result.safeParse(data);
     if (!r.success) console.error('scan-receipt: unexpected model output at', r.error.issues.slice(0, 5).map((i) => i.path.join('.')).join(', '));
-    if (!r.success || !r.data.is_receipt || !r.data.currency) return await fail('not_receipt');
+    if (!r.success || !r.data.is_receipt) return await fail('not_receipt');
     const x = r.data;
-    const cur = x.currency!;
-    const money = (s: string | null) => (s === null ? null : toMinor(s, cur));
-
-    const items = x.items
-      .map((i) => ({ ...i, qty: Number(i.quantity.replace(',', '.')) || 1, unit: money(i.unit_price), line: money(i.total_price) }))
-      .filter((i) => i.qty > 0 && i.qty < 1e6 && i.unit !== null && i.unit >= 0 && i.line !== null);
-    const total = money(x.total) ?? items.reduce((s, i) => s + i.line!, 0);
-    if (total < 0) return await fail('not_receipt');
-
     // Printed local time -> UTC using the phone's offset; implausible dates fall back to upload time.
     let purchasedAt = receipt.created_at as string;
     const m = x.purchased_at?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);
@@ -150,6 +144,15 @@ serve('scan-receipt', async (req) => {
       const t = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 12), +(m[5] ?? 0)) + tz * 60_000;
       if (t < Date.now() + 86_400_000 && t > Date.now() - 10 * 365 * 86_400_000) purchasedAt = new Date(t).toISOString();
     }
+
+    const cur = receiptCurrency(x.currency, receipt.currency, purchasedAt);
+    const money = (s: string | null) => (s === null ? null : toMinor(s, cur));
+
+    const items = x.items
+      .map((i) => ({ ...i, qty: Number(i.quantity.replace(',', '.')) || 1, unit: money(i.unit_price), line: money(i.total_price) }))
+      .filter((i) => i.qty > 0 && i.qty < 1e6 && i.unit !== null && i.unit >= 0 && i.line !== null);
+    const total = money(x.total) ?? items.reduce((s, i) => s + i.line!, 0);
+    if (total < 0) return await fail('not_receipt');
 
     // Merchant and categories don't depend on each other: resolve both at once.
     const findMerchant = async (): Promise<string | null> => {
@@ -186,6 +189,19 @@ serve('scan-receipt', async (req) => {
       if (error) throw error;
     }
 
+    // Same total and currency around that time: if it looks like the same purchase, the user decides whether to keep both.
+    const near = (days: number) => new Date(Date.parse(purchasedAt) + days * 86_400_000).toISOString();
+    const { data: similar } = await db
+      .from('receipts')
+      .select('purchased_at, merchant_id')
+      .eq('status', 'processed')
+      .eq('currency', cur)
+      .eq('total_minor', total)
+      .neq('id', receiptId)
+      .gte('purchased_at', near(-1))
+      .lte('purchased_at', near(1));
+    const duplicate = (similar ?? []).some((s) => samePurchase(s, { purchased_at: purchasedAt, merchant_id: merchantId }, tz));
+
     const positive = (v: number | null) => (v !== null && v >= 0 ? v : null);
     const discount = money(x.discount);
     const { error: upErr } = await db
@@ -198,7 +214,7 @@ serve('scan-receipt', async (req) => {
         tax_minor: positive(money(x.tax)),
         discount_minor: discount === null ? null : Math.abs(discount),
         total_minor: total,
-        status: 'processed',
+        status: duplicate ? 'duplicate' : 'processed',
         scan_started_at: null,
       })
       .eq('id', receiptId);

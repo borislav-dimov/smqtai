@@ -58,6 +58,19 @@ if (rec[0]?.purchases !== 3 || Number(rec[0]?.last_unit_price_minor) !== 230) { 
 const bRec = (await as(B, `select count(*) from recurring_items`)).rows[0].count;
 console.log('B sees A recurring:', bRec);
 if (Number(bRec) !== 0) { console.log('FAIL: recurring leak'); process.exitCode = 1; }
+// Hand-typed expense: saved once even when retried, and never with another user's category.
+const EXP = '33333333-3333-3333-3333-333333333333';
+const expense = (cat) => `select add_expense('${EXP}', 'Rent', 50000, 'EUR', now(), null, ${cat})`;
+const catB = (await as(B, `insert into categories (name) values ('bills') returning id`)).rows[0].id;
+await expectFail(A, expense(`'${catB}'`), 'A adds expense with B category');
+await as(A, expense('null'));
+await as(A, expense('null'));
+const exp = (await as(A, `select r.status, count(i.id)::int items from receipts r join receipt_items i on i.receipt_id = r.id where r.id = '${EXP}' group by r.id`)).rows;
+console.log('A expense:', exp);
+if (exp[0]?.items !== 1 || exp[0]?.status !== 'processed') { console.log('FAIL: add_expense'); process.exitCode = 1; }
+await as(A, `update receipts set status = 'duplicate' where id = '${EXP}'`);
+await db.exec(`reset role; set role anon;`);
+try { await db.query(expense('null')); console.log('FAIL (allowed): anon add_expense'); process.exitCode = 1; } catch { console.log('ok blocked: anon add_expense'); }
 await as(A, `insert into price_offers (item_key, offers) values ('milk 1l', '[]')`);
 console.log('B sees A offers:', (await as(B, `select count(*) from price_offers`)).rows[0].count);
 await expectFail(B, `insert into price_offers (owner_id, item_key) values ('${A}', 'x')`, 'B writes A offers');

@@ -1,14 +1,17 @@
 import { FunctionsFetchError } from '@supabase/supabase-js';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import type { CategoryKey } from '@/config/categories';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { approxLocation } from '@/features/permissions/PermissionPrimer';
+import { likePattern } from '@/lib/search';
 import { supabase } from '@/lib/supabase';
 import type { CategoryItem, OffersResult, ReceiptDetail, ReceiptItem, ReceiptRow, RecurringItem } from '@/types/db';
 
 const columns = 'id, purchased_at, currency, total_minor, status, merchant:merchants(name)';
 const itemColumns = 'id, name_original, name_normalized, quantity, unit_price_minor, total_price_minor, category:categories(name)';
+const itemReceipt = 'receipt:receipts!inner(id, purchased_at, currency, merchant:merchants(name))';
 
 /** Local calendar month, `ago` months before the current one. */
 function monthRange(ago = 0) {
@@ -99,12 +102,46 @@ export function useCategoryItems(category: string | null) {
       // shortcut: newest 500 items only, paginate when categories grow beyond that.
       const { data, error } = await supabase
         .from('receipt_items')
-        .select(`${itemColumns.replace('category:categories(name)', 'category:categories!inner(name)')}, receipt:receipts!inner(id, purchased_at, currency, merchant:merchants(name))`)
+        .select(`${itemColumns.replace('category:categories(name)', 'category:categories!inner(name)')}, ${itemReceipt}`)
         .eq('category.name', category!)
+        .eq('receipt.status', 'processed')
         .order('created_at', { ascending: false })
         .limit(500);
       if (error) throw error;
       return data as unknown as CategoryItem[];
+    },
+  });
+}
+
+/** Receipts from shops, and products on any receipt, whose name contains `query` (2+ characters). */
+export function useSearch(query: string) {
+  const { session } = useAuth();
+  const q = query.trim();
+  return useQuery({
+    queryKey: ['receipts', session?.user.id, 'search', q],
+    enabled: !!session && q.length >= 2,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const p = likePattern(q);
+      // shortcut: newest 50 receipts and 200 products per search, paginate if users hit that.
+      const [shops, items] = await Promise.all([
+        supabase
+          .from('receipts')
+          .select(columns.replace('merchants(name)', 'merchants!inner(name)'))
+          .ilike('merchant.name', p)
+          .order('purchased_at', { ascending: false })
+          .limit(50),
+        supabase
+          .from('receipt_items')
+          .select(`${itemColumns}, ${itemReceipt}`)
+          .or(`name_original.ilike."${p}",name_normalized.ilike."${p}"`)
+          .eq('receipt.status', 'processed')
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ]);
+      if (shops.error) throw shops.error;
+      if (items.error) throw items.error;
+      return { receipts: shops.data as unknown as ReceiptRow[], items: items.data as unknown as CategoryItem[] };
     },
   });
 }
@@ -260,11 +297,23 @@ export function useRescan() {
 export function useEditItem(receipt: ReceiptDetail) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ item, patch }: { item: ReceiptItem; patch: Pick<ReceiptItem, 'name_original' | 'quantity' | 'total_price_minor'> | null }) => {
+    mutationFn: async ({
+      item,
+      patch,
+      category,
+    }: {
+      item: ReceiptItem;
+      patch: Pick<ReceiptItem, 'name_original' | 'quantity' | 'total_price_minor'> | null;
+      category?: CategoryKey;
+    }) => {
       const { error } = patch
         ? await supabase
             .from('receipt_items')
-            .update({ ...patch, unit_price_minor: Math.round(patch.total_price_minor / patch.quantity) })
+            .update({
+              ...patch,
+              unit_price_minor: Math.round(patch.total_price_minor / patch.quantity),
+              ...(category && { category_id: await categoryId(category) }),
+            })
             .eq('id', item.id)
         : await supabase.from('receipt_items').delete().eq('id', item.id);
       if (error) throw error;
@@ -274,6 +323,77 @@ export function useEditItem(receipt: ReceiptDetail) {
         const { error: tErr } = await supabase.from('receipts').update({ total_minor: next }).eq('id', receipt.id);
         if (tErr) throw tErr;
       }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),
+  });
+}
+
+/** The user's category row for `key`, created on first use. */
+async function categoryId(key: CategoryKey): Promise<string> {
+  const { error } = await supabase.from('categories').upsert({ name: key }, { onConflict: 'owner_id,name', ignoreDuplicates: true });
+  if (error) throw error;
+  const { data, error: sErr } = await supabase.from('categories').select('id').eq('name', key).single();
+  if (sErr) throw sErr;
+  return data.id;
+}
+
+/** The user's merchant with this exact name, created on first use; null for a blank name. */
+async function merchantId(name: string): Promise<string | null> {
+  const n = name.trim().slice(0, 120);
+  if (!n) return null;
+  const { data: found, error } = await supabase.from('merchants').select('id').eq('name', n).limit(1).maybeSingle();
+  if (error) throw error;
+  if (found) return found.id;
+  const { data: made, error: iErr } = await supabase.from('merchants').insert({ name: n }).select('id').single();
+  if (iErr) throw iErr;
+  return made.id;
+}
+
+/** Fixes a misread shop, date or currency. Amounts keep their numbers: the currency is corrected, not converted. */
+export function useEditDetails() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, merchant, purchasedAt, currency }: { id: string; merchant: string; purchasedAt: Date; currency: string }) => {
+      const { error } = await supabase
+        .from('receipts')
+        .update({ merchant_id: await merchantId(merchant), purchased_at: purchasedAt.toISOString(), currency })
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),
+  });
+}
+
+/** The user confirmed that a receipt flagged as a duplicate is a separate purchase, so it counts in totals. */
+export function useKeepDuplicate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('receipts').update({ status: 'processed' }).eq('id', id).eq('status', 'duplicate');
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),
+  });
+}
+
+/** Saves an expense typed in by hand. Idempotent for one `id`, so retrying after a lost connection can't save it twice. */
+export function useAddExpense() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (e: { id: string; name: string; amount: number; currency: string; date: Date; category: CategoryKey }) => {
+      const [p_merchant_id, p_category_id] = await Promise.all([merchantId(e.name), categoryId(e.category)]);
+      const { error } = await supabase.rpc('add_expense', {
+        p_id: e.id,
+        p_name: e.name.trim().slice(0, 120),
+        p_amount_minor: e.amount,
+        p_currency: e.currency,
+        p_purchased_at: e.date.toISOString(),
+        p_merchant_id,
+        p_category_id,
+      });
+      if (__DEV__ && error) console.warn('Add expense failed:', error.code, error.message);
+      if (error) throw error;
+      return e.id;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),
   });

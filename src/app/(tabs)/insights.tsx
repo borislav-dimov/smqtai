@@ -8,12 +8,11 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
-import { CATEGORIES, isCategory, type CategoryKey } from '@/config/categories';
-import { useRates } from '@/features/rates/api';
-import { useMonthCategoryTotals, useReceiptTotals, useOffers, useRecurringItems } from '@/features/receipts/api';
-import { useAccount } from '@/features/settings/api';
+import { CATEGORIES } from '@/config/categories';
+import { useOffers, useRecurringItems } from '@/features/receipts/api';
+import { useCategorySums, useMonthSums } from '@/features/receipts/totals';
 import { useT } from '@/lib/i18n';
-import { convert, formatMoney, intlLocale } from '@/lib/money';
+import { formatMoney, intlLocale } from '@/lib/money';
 import { radius, space, useColors } from '@/theme';
 import type { RecurringItem } from '@/types/db';
 
@@ -73,22 +72,6 @@ function shade(v: number, max: number): { bg: string; ink: 'light' | 'dark' } | 
   const t = 0.12 + 0.88 * Math.min(1, v / max);
   const ch = (i: number) => Math.round(LIGHT[i]! + (DARK[i]! - LIGHT[i]!) * t);
   return { bg: `rgb(${ch(0)},${ch(1)},${ch(2)})`, ink: t > 0.5 ? 'light' : 'dark' };
-}
-
-/** Spending per month from `first`, converted to the user's currency; sums[i] is month first+i. */
-function useMonthSums(first: Date, count: number) {
-  const account = useAccount();
-  const rates = useRates();
-  const currency = account.data?.settings?.currency ?? 'EUR';
-  const q = useReceiptTotals(first, new Date(first.getFullYear(), first.getMonth() + count, 1));
-  const sums = new Array<number>(count).fill(0);
-  for (const r of q.data ?? []) {
-    const d = new Date(r.purchased_at);
-    const i = (d.getFullYear() - first.getFullYear()) * 12 + d.getMonth() - first.getMonth();
-    const v = convert(r.total_minor, r.currency, currency, rates.data);
-    if (i >= 0 && i < count && v !== null) sums[i] = (sums[i] ?? 0) + v;
-  }
-  return { sums, q, currency };
 }
 
 /** Scrollable months of spending (at least two years back); the month title opens a calendar to go further. */
@@ -274,22 +257,7 @@ function MonthCalendar({ visible, ago, onClose, onSelect }: { visible: boolean; 
 function ByCategory({ ago }: { ago: number }) {
   const { t, lang } = useT();
   const c = useColors();
-  const account = useAccount();
-  const q = useMonthCategoryTotals(ago);
-  const rates = useRates();
-  const currency = account.data?.settings?.currency ?? 'EUR';
-
-  const totals = new Map<CategoryKey, number>();
-  let excluded = false;
-  for (const row of q.data ?? []) {
-    const v = convert(row.total_price_minor, row.receipt.currency, currency, rates.data);
-    if (v === null) excluded = true;
-    else {
-      const k = isCategory(row.category?.name) ? row.category.name : 'other';
-      totals.set(k, (totals.get(k) ?? 0) + v);
-    }
-  }
-  const sorted = [...totals].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const { sorted, excluded, q, currency } = useCategorySums(ago);
   const max = sorted[0]?.[1] ?? 1;
 
   return (

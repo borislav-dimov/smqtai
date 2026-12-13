@@ -1,5 +1,5 @@
 import {
-  Apple, Baby, Beer, Car, Croissant, CupSoda, Drumstick, Egg, HeartPulse, Package, PawPrint, Snowflake, Sparkles, SprayCan, UtensilsCrossed, Wheat, Candy,
+  Apple, Baby, Beer, Bus, Car, Croissant, CupSoda, Drumstick, Egg, HeartPulse, House, Package, PawPrint, Snowflake, Sparkles, SprayCan, UtensilsCrossed, Wheat, Candy,
   type LucideIcon,
 } from 'lucide-react-native';
 
@@ -21,6 +21,8 @@ export const CATEGORIES = {
   health: { icon: HeartPulse, color: '#FF453A' },
   eating_out: { icon: UtensilsCrossed, color: '#FF9500' },
   fuel: { icon: Car, color: '#64748B' },
+  transport: { icon: Bus, color: '#0FA3B1' },
+  bills: { icon: House, color: '#3E63DD' },
   other: { icon: Package, color: '#8E8E93' },
 } satisfies Record<string, { icon: LucideIcon; color: string }>;
 

@@ -11,8 +11,10 @@ import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
+import { CATEGORIES } from '@/config/categories';
 import { useRates } from '@/features/rates/api';
-import { useMonthReceiptTotals, useReceipts } from '@/features/receipts/api';
+import { useMonthReceiptTotals, useReceipts, useReceiptTotals } from '@/features/receipts/api';
+import { useCategorySums } from '@/features/receipts/totals';
 import { useAccount } from '@/features/settings/api';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale, sumInCurrency } from '@/lib/money';
@@ -92,10 +94,71 @@ export default function Home() {
         )}
       </Card>
 
-      <Card title={t('home.insights')}>
-        <EmptyState icon={BarChart3} title={t('insights.empty.title')} body={t('insights.empty.body')} />
-      </Card>
+      <InsightsCard spent={sum?.total ?? null} />
     </ScreenContainer>
+  );
+}
+
+/** This month's biggest category, and spending compared with the same day last month (a full month would always look better). */
+function InsightsCard({ spent }: { spent: number | null }) {
+  const { t, lang } = useT();
+  const c = useColors();
+  const rates = useRates();
+  const { sorted, q, currency } = useCategorySums(0);
+  const now = new Date();
+  const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const thisStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  // End of the same day last month, or of its last day when that month is shorter.
+  const prevEnd = new Date(Math.min(new Date(now.getFullYear(), now.getMonth() - 1, now.getDate() + 1).getTime(), thisStart.getTime()));
+  const prev = useReceiptTotals(prevStart, prevEnd);
+  const before = prev.data ? sumInCurrency(prev.data, currency, rates.data).total : 0;
+  const diff = spent !== null && before > 0 ? spent - before : null;
+  const top = sorted[0];
+  const all = sorted.reduce((s, [, v]) => s + v, 0);
+  const Icon = top && CATEGORIES[top[0]].icon;
+
+  return (
+    <Card title={t('home.insights')} action={top ? { label: t('home.seeAll'), onPress: () => router.navigate('/insights') } : undefined}>
+      {q.isError ? (
+        <Retry onPress={() => q.refetch()} />
+      ) : q.isPending ? (
+        <View style={[styles.skeletonList, { backgroundColor: c.field }]} />
+      ) : !top || !Icon ? (
+        <EmptyState icon={BarChart3} title={t('insights.empty.title')} body={t('insights.noMonth')} />
+      ) : (
+        <View style={styles.insight}>
+          <View style={styles.topRow} accessible>
+            <View style={[styles.tile, { backgroundColor: CATEGORIES[top[0]].color }]}>
+              <Icon size={20} color="#FFFFFF" strokeWidth={2} />
+            </View>
+            <View style={styles.flex}>
+              <Text variant="callout" numberOfLines={1}>
+                {t(`cat.${top[0]}`)}
+              </Text>
+              <Text variant="footnote" color="textSecondary">
+                {t('home.topCategory')}
+              </Text>
+            </View>
+            <View style={styles.right}>
+              <Text variant="callout" numeric>
+                {formatMoney(top[1], currency, lang)}
+              </Text>
+              <Text variant="footnote" color="textSecondary" numeric>
+                {Math.round((top[1] / all) * 100)}%
+              </Text>
+            </View>
+          </View>
+          {diff !== null && (
+            <Text variant="footnote" color={diff > 0 ? 'danger' : diff < 0 ? 'savings' : 'textSecondary'}>
+              {t(diff > 0 ? 'home.more' : diff < 0 ? 'home.less' : 'home.same', {
+                amount: formatMoney(Math.abs(diff), currency, lang),
+                month: new Intl.DateTimeFormat(intlLocale(lang), { month: 'long' }).format(prevStart),
+              })}
+            </Text>
+          )}
+        </View>
+      )}
+    </Card>
   );
 }
 
@@ -181,5 +244,9 @@ const styles = StyleSheet.create({
   action: { alignItems: 'center', gap: space.sm, minWidth: 80 },
   circle: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
   skeletonList: { height: 120, borderRadius: radius.md, marginVertical: space.md },
+  insight: { gap: space.md, paddingVertical: space.md },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  right: { alignItems: 'flex-end' },
   retry: { paddingVertical: space.md, alignItems: 'center', gap: space.xs },
 });

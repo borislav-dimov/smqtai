@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ReceiptText, TriangleAlert } from 'lucide-react-native';
+import { Copy, ReceiptText, TriangleAlert } from 'lucide-react-native';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -10,8 +10,8 @@ import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { Text } from '@/components/ui/Text';
 import { brand } from '@/config/brand';
-import { isScanning, useDeleteReceipt, useReceipt, useRescan } from '@/features/receipts/api';
-import { ItemSheet, TotalSheet } from '@/features/receipts/EditSheets';
+import { isScanning, useDeleteReceipt, useKeepDuplicate, useReceipt, useRescan } from '@/features/receipts/api';
+import { DetailsSheet, ItemSheet, TotalSheet } from '@/features/receipts/EditSheets';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale } from '@/lib/money';
@@ -28,6 +28,9 @@ export default function ReceiptScreen() {
   const r = q.data;
   const [editing, setEditing] = useState<ReceiptItem | null>(null);
   const [editTotal, setEditTotal] = useState(false);
+  const [editDetails, setEditDetails] = useState(false);
+  const keep = useKeepDuplicate();
+  const read = r?.status === 'processed' || r?.status === 'duplicate';
   const scanning = !!r && (isScanning(r) || rescan.isPending);
 
   const confirmDelete = () =>
@@ -55,7 +58,7 @@ export default function ReceiptScreen() {
         <EmptyState icon={ReceiptText} title={t('receipt.notFound')} body="" />
       ) : (
         <>
-          {r.status !== 'processed' && (
+          {!read && (
             <>
               <Text variant="title" accessibilityRole="header">
                 {title}
@@ -86,17 +89,34 @@ export default function ReceiptScreen() {
             </Card>
           )}
 
-          {r.status === 'processed' && (
+          {r.status === 'duplicate' && (
+            <Card>
+              <View style={styles.failed}>
+                <Copy size={26} color={c.accent} />
+                <Text variant="headline" style={styles.hint}>
+                  {t('receipt.duplicate')}
+                </Text>
+                <Text variant="footnote" color="textSecondary" style={styles.hint}>
+                  {t('receipt.duplicateBody')}
+                </Text>
+                <PrimaryButton title={t('receipt.keepBoth')} variant="secondary" loading={keep.isPending} onPress={() => keep.mutate(id, { onError: (e) => Alert.alert(t(errorKey(e))) })} style={styles.full} />
+                <PrimaryButton title={t('receipt.deleteThis')} variant="destructive" loading={del.isPending} onPress={confirmDelete} style={styles.full} />
+              </View>
+            </Card>
+          )}
+          {read && (
             <Text variant="footnote" color="textSecondary" style={styles.hint}>
               {t('receipt.tapToFix')}
             </Text>
           )}
-          {r.status === 'processed' && (
+          {read && (
             <Paper>
-              <Mono style={[styles.center, styles.merchant]} numberOfLines={2}>
-                {title.toUpperCase()}
-              </Mono>
-              <Mono style={[styles.center, styles.muted]}>{when}</Mono>
+              <SpringPressable onPress={() => setEditDetails(true)} pressedScale={0.98} accessibilityRole="button" accessibilityLabel={`${title}, ${when}`} accessibilityHint={t('receipt.editDetails')}>
+                <Mono style={[styles.center, styles.merchant]} numberOfLines={2}>
+                  {title.toUpperCase()}
+                </Mono>
+                <Mono style={[styles.center, styles.muted]}>{when}</Mono>
+              </SpringPressable>
               <Rule />
               {r.items.map((it) => {
                 const qty = Number(it.quantity);
@@ -133,7 +153,8 @@ export default function ReceiptScreen() {
             </Paper>
           )}
 
-          <PrimaryButton title={t('receipt.delete')} variant="destructive" loading={del.isPending} onPress={confirmDelete} style={styles.delete} />
+          {r.status !== 'duplicate' && <PrimaryButton title={t('receipt.delete')} variant="destructive" loading={del.isPending} onPress={confirmDelete} style={styles.delete} />}
+          <DetailsSheet receipt={r} visible={editDetails} onClose={() => setEditDetails(false)} />
           <ItemSheet receipt={r} item={editing} onClose={() => setEditing(null)} />
           <TotalSheet receipt={r} visible={editTotal} onClose={() => setEditTotal(false)} />
         </>

@@ -11,6 +11,8 @@ type Prefs = {
   onboardingDone: boolean;
   language: Language;
   theme: ThemePref;
+  /** Highest budget alert already shown; key is user and month. */
+  budgetAlert: { key: string; level: 0 | 80 | 100 } | null;
   set: (p: Partial<Omit<Prefs, 'set'>>) => void;
 };
 
@@ -23,6 +25,7 @@ export const usePrefs = create<Prefs>()(
       onboardingDone: false,
       language: deviceLanguage,
       theme: 'light',
+      budgetAlert: null,
       set: (p) => set(p),
     }),
     {

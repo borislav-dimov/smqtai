@@ -4,6 +4,7 @@ import { createRef, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { GlassTabBar } from '@/components/navigation/GlassTabBar';
 import type { BlurTargetRef } from '@/components/ui/GlassSurface';
+import { BudgetAlerts } from '@/features/budget/BudgetAlerts';
 import { PermissionPrimer } from '@/features/permissions/PermissionPrimer';
 
 // Android blurs a BlurTargetView that sits beside the glass, so each tab screen is one and the
@@ -42,6 +43,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="profile" />
     </Tabs>
     <PermissionPrimer />
+    <BudgetAlerts />
     </>
   );
 }

@@ -57,6 +57,8 @@ const config: ExpoConfig = {
       'expo-location',
       { locationWhenInUsePermission: `${brand.name} uses your approximate location to find stores near you that sell the products you buy regularly for less.` },
     ],
+    // Local budget alerts only, so no push entitlement.
+    ['expo-notifications', { color: '#4A62CF', enableRemoteNotifications: false }],
     [
       'expo-splash-screen',
       {

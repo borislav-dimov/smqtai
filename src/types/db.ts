@@ -17,7 +17,7 @@ export type UserSettings = {
   setup_completed: boolean;
 };
 
-export type ReceiptStatus = 'pending' | 'processed' | 'failed';
+export type ReceiptStatus = 'pending' | 'processed' | 'failed' | 'duplicate';
 
 export type ReceiptRow = {
   id: string;

@@ -21,6 +21,7 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
   const y = useSharedValue(height);
   const dragY = useSharedValue(0);
   const keyboard = useAnimatedKeyboard();
+  const sheetHeight = useSharedValue(0);
 
   if (visible && !mounted) setMounted(true);
 
@@ -51,9 +52,11 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
   // The sheet rises out of the bottom edge and grows into place, like Glisse's Sheet.
   const sheetStyle = useAnimatedStyle(() => {
     const p = Math.min(1, Math.max(0, y.get() / height));
+    // A tall sheet rises only until its top reaches the status bar, so its fields stay visible.
+    const room = Math.max(0, height - sheetHeight.get() - insets.top - space.lg);
     return {
       transform: [
-        { translateY: y.get() + dragY.get() - keyboard.height.get() },
+        { translateY: y.get() + dragY.get() - Math.min(keyboard.height.get(), room) },
         { scale: 1 - p * 0.04 },
       ],
     };
@@ -67,7 +70,7 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
           <Pressable style={styles.fill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} />
         </Animated.View>
         <GestureDetector gesture={pan}>
-          <Animated.View style={[styles.sheetWrap, { maxHeight: height * 0.85, bottom: space.sm }, sheetStyle]} accessibilityViewIsModal>
+          <Animated.View onLayout={(e) => sheetHeight.set(e.nativeEvent.layout.height)} style={[styles.sheetWrap, { maxHeight: height * 0.85, bottom: space.sm }, sheetStyle]} accessibilityViewIsModal>
             <GlassSurface radius={36} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom - space.sm, 0) + space.lg }]}>
               <View style={[styles.grabber, { backgroundColor: c.border }]} />
               {title && (

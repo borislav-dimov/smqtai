@@ -12,9 +12,9 @@ export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) 
   const c = useColors();
   const { t, lang } = useT();
   const date = shortDate(receipt.purchased_at, lang);
-  const status = receipt.status === 'pending' ? t('receipts.status.pending') : receipt.status === 'failed' ? t('receipts.status.failed') : null;
+  const status = receipt.status === 'processed' ? null : t(`receipts.status.${receipt.status}`);
   const merchant = receipt.merchant?.name ?? t('receipts.unknownMerchant');
-  const amount = receipt.status === 'processed' ? formatMoney(receipt.total_minor, receipt.currency, lang) : '—';
+  const amount = receipt.status === 'processed' || receipt.status === 'duplicate' ? formatMoney(receipt.total_minor, receipt.currency, lang) : '—';
 
   return (
     <SpringPressable
@@ -27,7 +27,7 @@ export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) 
         <Text variant="callout" numberOfLines={1}>
           {merchant}
         </Text>
-        <Text variant="footnote" color={receipt.status === 'failed' ? 'danger' : 'textSecondary'}>
+        <Text variant="footnote" color={receipt.status === 'failed' || receipt.status === 'duplicate' ? 'danger' : 'textSecondary'}>
           {status ? `${date} · ${status}` : date}
         </Text>
       </View>

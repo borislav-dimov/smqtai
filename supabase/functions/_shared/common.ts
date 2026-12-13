@@ -5,7 +5,8 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 // Keep in sync with src/config/categories.ts.
 export const CATEGORIES = [
   'produce', 'meat_fish', 'dairy_eggs', 'bakery', 'pantry', 'frozen', 'snacks_sweets', 'drinks', 'alcohol',
-  'household', 'personal_care', 'baby', 'pets', 'health', 'eating_out', 'fuel', 'other',
+  'household', 'personal_care', 'baby', 'pets', 'health', 'eating_out', 'fuel',
+  'transport', 'bills', 'other',
 ] as const;
 
 export class HttpError extends Error {

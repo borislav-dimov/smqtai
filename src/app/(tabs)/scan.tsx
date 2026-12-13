@@ -74,6 +74,7 @@ export default function Scan() {
             if (!picked.canceled && picked.assets[0]) run(picked.assets[0].uri);
           }}
         />
+        <PrimaryButton title={t('expense.add')} variant="plain" disabled={scan.isPending} onPress={() => router.push('/expense')} />
       </View>
       <ReceiptCamera
         visible={camera}
