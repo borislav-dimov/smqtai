@@ -6,5 +6,7 @@ export const brand = {
   scheme: 'smqtai',
   tagline: { en: 'Make every cent count.', bg: 'Всеки цент има значение.' },
   bundleId: 'app.smqtai.mobile',
-  iconBackground: '#FFFFFF',
+  iconBackground: '#4A62CF',
+  // Public: shown in the privacy policy.
+  contactEmail: 'broiappbg@gmail.com',
 } as const;

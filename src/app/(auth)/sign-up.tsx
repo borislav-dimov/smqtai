@@ -74,6 +74,16 @@ export default function SignUp() {
       </View>
       <View style={styles.switch}>
         <Text variant="footnote" color="textSecondary">
+          {t('privacy.signUp')}{' '}
+        </Text>
+        <Link href="/privacy">
+          <Text variant="footnote" color="accent">
+            {t('privacy.title')}
+          </Text>
+        </Link>
+      </View>
+      <View style={styles.switch}>
+        <Text variant="footnote" color="textSecondary">
           {t('auth.hasAccount')}{' '}
         </Text>
         <Link href="/sign-in" replace>

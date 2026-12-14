@@ -63,10 +63,10 @@ const config: ExpoConfig = {
       'expo-splash-screen',
       {
         image: './assets/splash-icon.png',
-        imageWidth: 160,
+        // FeatureSplash starts with the logo at this size; keep them equal.
+        imageWidth: 130,
         resizeMode: 'contain',
-        backgroundColor: '#F7F8FC',
-        dark: { image: './assets/splash-icon.png', backgroundColor: '#0D1017' },
+        backgroundColor: brand.iconBackground,
       },
     ],
   ],

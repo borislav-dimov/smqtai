@@ -14,6 +14,8 @@ type Prefs = {
   theme: ThemePref;
   /** Budget alerts already shown, per budget; key is user and month. */
   budgetAlerts: { key: string; levels: BudgetLevels } | null;
+  /** Times the opening animation has played; the first one is the full version. */
+  splashRuns: number;
   set: (p: Partial<Omit<Prefs, 'set'>>) => void;
 };
 
@@ -27,6 +29,7 @@ export const usePrefs = create<Prefs>()(
       language: deviceLanguage,
       theme: 'light',
       budgetAlerts: null,
+      splashRuns: 0,
       set: (p) => set(p),
     }),
     {

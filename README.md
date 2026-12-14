@@ -70,16 +70,18 @@ Set `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as EAS e
 
 Local build: `npx expo prebuild -p android`, then `cd android && ./gradlew assembleRelease`. The output is `android/app/build/outputs/apk/release/app-release.apk` and it is signed with the debug key, so configure a release keystore before you distribute it.
 
-## App icon
+## App icon and splash
 
-The receipt-scanner artwork was not in the workspace when this was built, so `assets/icon.png` is still Expo's default. To install the real icon:
+`assets/icon-art.png` is the transparent artwork. `python scripts/gen-icons.py` (needs Pillow) builds the other icon files from it on the colour in `brand.iconBackground` (`src/config/brand.ts`). Icons and the native splash are baked in at build time, so make a new build after changing them (with a local `android/` or `ios/` folder, run `npx expo prebuild --clean` first).
 
-1. Save the original 1024×1024 PNG as `assets/icon.png`. It must be square and is not modified.
-2. Run `python scripts/gen-icons.py` (needs Pillow). It writes the Android adaptive foreground (art scaled into the 66% safe zone, so circular and round launcher masks never crop it), the splash image and the favicon, and prints the corner colour.
-3. Put that colour in `brand.iconBackground` (`src/config/brand.ts`).
-4. Rebuild the native app. Launcher icons are baked in at build time, so run `npx expo prebuild --clean` first.
+The animated opening (`src/features/splash/FeatureSplash.tsx`) takes over from the native splash: every scene on the first launch, one scene on later ones, and a tap skips it.
 
-`app.config.ts` wires up the iOS icon, the Android legacy, adaptive and round icons (prebuild generates `ic_launcher_round`), and the light/dark splash.
+## Before a store release
+
+- **Privacy policy** (`src/config/privacy.ts`): name the person or company legally responsible for the data in `privacy.contactBody` (`src/locales/`), and publish the policy at a public web address, which both stores ask for.
+- **Email:** Supabase's built-in sender only delivers to your own team and a few messages an hour. Create an account with an email provider, then enter its host, port, user and password under Authentication → Emails → SMTP Settings in the Supabase dashboard. Never put them in this repo.
+- **Gemini:** use a key from a project with billing on. Google allows only its paid tier for apps offered to users in the EEA, Switzerland or the UK.
+- **Crashes:** JavaScript errors from release builds land in the `crash_reports` table, readable in the Supabase dashboard. Native crashes appear in Play Console and App Store Connect.
 
 ## Structure
 
@@ -89,7 +91,7 @@ src/components/     ui/ (GlassSurface, SpringPressable, AnimatedAmount, PrimaryB
                     ScreenContainer, EmptyState, BottomSheet, SelectSheet, ListRow, Text),
                     navigation/GlassTabBar, finance/ReceiptRow
 src/config/         brand.ts (name, tagline, scheme: rename the app here), countries.ts
-src/features/       auth (provider, zod schemas, form hook), settings + receipts (TanStack Query hooks), onboarding art
+src/features/       auth (provider, zod schemas, form hook), settings + receipts (TanStack Query hooks), onboarding art, splash animation
 src/lib/            supabase client (chunked SecureStore session), i18n, money, error mapping
 src/locales/        en.ts, bg.ts (bg is type-checked against en, so a missing key fails tsc)
 src/stores/prefs.ts Zustand + AsyncStorage: onboarding flag, language, theme (non-sensitive only)

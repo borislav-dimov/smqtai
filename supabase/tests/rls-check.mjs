@@ -107,6 +107,13 @@ check((await as(B, `select * from price_rises('2026-11-01', '2026-12-01')`)).row
 await db.exec(`reset role; set role anon;`);
 for (const q of [`select add_due_expenses('2026-04-30')`, `select * from price_rises('2026-11-01', '2026-12-01')`, `select * from monthly_recaps`])
   try { await db.query(q); check(false, `anon: ${q}`); } catch { console.log('ok blocked: anon', q); }
+// Crash reports: users can add their own and read none.
+const crash = (extra = '', value = '') => `insert into crash_reports (message, fatal, app_version, platform${extra}) values ('Error', true, '1.0.0', 'android 36'${value})`;
+await as(A, crash());
+await expectFail(B, crash(', owner_id', `, '${A}'`), 'B reports a crash as A');
+await expectFail(A, `select * from crash_reports`, 'A reads crash reports');
+await db.exec(`reset role; set role anon;`);
+try { await db.query(crash()); check(false, 'anon crash report'); } catch { console.log('ok blocked: anon crash report'); }
 await as(A, `insert into price_offers (item_key, offers) values ('milk 1l', '[]')`);
 console.log('B sees A offers:', (await as(B, `select count(*) from price_offers`)).rows[0].count);
 await expectFail(B, `insert into price_offers (owner_id, item_key) values ('${A}', 'x')`, 'B writes A offers');
