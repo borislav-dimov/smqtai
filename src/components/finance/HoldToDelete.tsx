@@ -20,7 +20,10 @@ export function HoldToDelete({ receipt, last }: { receipt: Receipt; last?: boole
   const { t } = useT();
   const c = useColors();
   const swipe = useRef<SwipeableMethods>(null);
-  const del = useDeleteReceipt();
+  // A touched view that disappears before the finger lifts makes the phone lose the next tap, so the row waits for the lift.
+  const lifted = useRef(Promise.resolve());
+  const lift = useRef(() => {});
+  const del = useDeleteReceipt(() => lifted.current);
   const fill = useSharedValue(0);
   const busy = del.isPending || del.isSuccess;
 
@@ -39,6 +42,9 @@ export function HoldToDelete({ receipt, last }: { receipt: Receipt; last?: boole
     });
   };
   const hold = () => {
+    lifted.current = new Promise((resolve) => {
+      lift.current = resolve;
+    });
     Haptics.selectionAsync();
     // The fill is the safety wait, so it runs in full even with "reduce motion" on.
     fill.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (done) => {
@@ -46,6 +52,7 @@ export function HoldToDelete({ receipt, last }: { receipt: Receipt; last?: boole
     }));
   };
   const release = () => {
+    lift.current();
     if (fill.get() < 1) fill.set(withTiming(0, { duration: 180 }));
   };
 
@@ -67,17 +74,20 @@ export function HoldToDelete({ receipt, last }: { receipt: Receipt; last?: boole
             disabled={busy}
             style={[styles.button, { borderColor: c.danger }]}
           >
-            <Animated.View style={[styles.fill, { backgroundColor: c.danger }, level]} />
-            {busy ? (
-              <ActivityIndicator color={c.text} />
-            ) : (
-              <>
-                <Trash2 size={20} color={c.text} strokeWidth={2} />
-                <Text variant="caption" maxFontSizeMultiplier={1.2} numberOfLines={1}>
-                  {t('receipts.hold')}
-                </Text>
-              </>
-            )}
+            <Animated.View pointerEvents="none" style={[styles.fill, { backgroundColor: c.danger }, level]} />
+            {/* Swapped for the spinner mid-hold, so the finger must land on the button itself. */}
+            <View pointerEvents="none" style={styles.label}>
+              {busy ? (
+                <ActivityIndicator color={c.text} />
+              ) : (
+                <>
+                  <Trash2 size={20} color={c.text} strokeWidth={2} />
+                  <Text variant="caption" maxFontSizeMultiplier={1.2} numberOfLines={1}>
+                    {t('receipts.hold')}
+                  </Text>
+                </>
+              )}
+            </View>
           </Pressable>
         </View>
       )}
@@ -89,6 +99,7 @@ export function HoldToDelete({ receipt, last }: { receipt: Receipt; last?: boole
 
 const styles = StyleSheet.create({
   side: { width: 124, paddingRight: space.lg, paddingVertical: space.sm },
-  button: { flex: 1, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', gap: 2, overflow: 'hidden' },
+  button: { flex: 1, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  label: { alignItems: 'center', gap: 2 },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
 });

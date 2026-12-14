@@ -524,7 +524,8 @@ export function useEditTotal() {
   });
 }
 
-export function useDeleteReceipt() {
+/** `ready` delays taking the receipt off the lists, e.g. while a finger is still on its row. */
+export function useDeleteReceipt(ready?: () => Promise<void>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
@@ -538,6 +539,9 @@ export function useDeleteReceipt() {
       const { error: delErr } = await supabase.from('receipts').delete().eq('id', id);
       if (delErr) throw delErr;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['receipts'] }),
+    onSuccess: async () => {
+      await ready?.();
+      await qc.invalidateQueries({ queryKey: ['receipts'] });
+    },
   });
 }
