@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -49,6 +50,11 @@ export function ItemSheet({ receipt, item, onClose }: { receipt: ReceiptDetail; 
       { onSuccess: onClose, onError: fail },
     );
   };
+  const history = () => {
+    if (!shown?.name_normalized) return;
+    onClose();
+    router.push({ pathname: '/product', params: { name: shown.name_normalized } });
+  };
   const remove = () =>
     item &&
     Alert.alert(t('receipt.removeItem'), item.name_original, [
@@ -75,6 +81,7 @@ export function ItemSheet({ receipt, item, onClose }: { receipt: ReceiptDetail; 
           options={(Object.keys(CATEGORIES) as CategoryKey[]).map((k) => ({ value: k, label: t(`cat.${k}`), color: CATEGORIES[k].color }))}
         />
         <PrimaryButton title={t('common.save')} onPress={save} loading={edit.isPending} />
+        {shown?.name_normalized && <PrimaryButton title={t('product.history')} variant="secondary" onPress={history} disabled={edit.isPending} />}
         <PrimaryButton title={t('receipt.removeItem')} variant="destructive" onPress={remove} disabled={edit.isPending} />
       </View>
     </BottomSheet>

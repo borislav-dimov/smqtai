@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { BarChart3, ChevronRight, MessageCircle, ReceiptText, ScanLine, UserRound, type LucideIcon } from 'lucide-react-native';
+import { router, type Href } from 'expo-router';
+import { BarChart3, ChevronRight, MessageCircle, ReceiptText, ScanLine, ShoppingBasket, UserRound, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { BudgetRing } from '@/components/finance/BudgetRing';
@@ -18,6 +18,7 @@ import { monthKey } from '@/features/recap/api';
 import { useMonthReceiptTotals, useReceipts, useReceiptTotals } from '@/features/receipts/api';
 import { useCategorySums, useMonthSums } from '@/features/receipts/totals';
 import { useAccount } from '@/features/settings/api';
+import { useShoppingList } from '@/features/shopping/api';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale, sumInCurrency } from '@/lib/money';
 import { useSplash } from '@/stores/splash';
@@ -30,6 +31,7 @@ export default function Home() {
   const month = useMonthReceiptTotals();
   const recent = useReceipts(5);
   const rates = useRates();
+  const left = useShoppingList().data?.filter((i) => !i.done).length;
   // Remounting the amount when the splash ends lets its count-up be seen.
   const splashDone = useSplash((x) => x.phase === 'done');
 
@@ -95,6 +97,8 @@ export default function Home() {
         <RoundAction icon={BarChart3} label={t('tabs.insights')} onPress={() => router.navigate('/insights')} />
       </View>
 
+      <LinkCard icon={ShoppingBasket} title={t('shopping.title')} body={left ? t('shopping.left', { n: left }) : t('shopping.teaser')} href="/shopping" />
+
       <RecapCard />
 
       <Card title={t('home.recent')} action={recent.data?.length ? { label: t('home.seeAll'), onPress: () => router.navigate('/receipts') } : undefined}>
@@ -109,27 +113,27 @@ export default function Home() {
         )}
       </Card>
 
-      <AssistantCard />
+      <LinkCard icon={MessageCircle} title={t('ask.title')} body={t('ask.teaser')} href="/assistant" />
 
       <InsightsCard spent={sum?.total ?? null} />
     </ScreenContainer>
   );
 }
 
-function AssistantCard() {
-  const { t } = useT();
+/** A whole card that opens another screen. */
+function LinkCard({ icon: Icon, title, body, href }: { icon: LucideIcon; title: string; body: string; href: Href }) {
   const c = useColors();
   return (
-    <SpringPressable onPress={() => router.push('/assistant')} pressedScale={0.985} accessibilityLabel={`${t('ask.title')}. ${t('ask.teaser')}`}>
+    <SpringPressable onPress={() => router.push(href)} pressedScale={0.985} accessibilityLabel={`${title}. ${body}`}>
       <Card>
         <View style={[styles.topRow, styles.ask]}>
           <View style={[styles.tile, { backgroundColor: c.fill }]}>
-            <MessageCircle size={20} color={c.onFill} strokeWidth={2} />
+            <Icon size={20} color={c.onFill} strokeWidth={2} />
           </View>
           <View style={styles.flex}>
-            <Text variant="callout">{t('ask.title')}</Text>
+            <Text variant="callout">{title}</Text>
             <Text variant="footnote" color="textSecondary">
-              {t('ask.teaser')}
+              {body}
             </Text>
           </View>
           <ChevronRight size={20} color={c.textSecondary} strokeWidth={2} />

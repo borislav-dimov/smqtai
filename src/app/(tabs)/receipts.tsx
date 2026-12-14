@@ -98,7 +98,10 @@ export default function Receipts() {
         if (row.kind === 'receipt') return <HoldToDelete receipt={row.r} last={last} />;
         const rc = row.i.receipt;
         return (
-          <SpringPressable pressedScale={0.985} onPress={() => open(rc.id)}>
+          <SpringPressable
+            pressedScale={0.985}
+            onPress={() => (row.i.name_normalized ? router.push({ pathname: '/product', params: { name: row.i.name_normalized } }) : open(rc.id))}
+          >
             <ItemRow
               item={row.i}
               money={(m) => formatMoney(m, rc.currency, lang)}

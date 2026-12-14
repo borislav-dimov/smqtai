@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { BarChart3, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Repeat } from 'lucide-react-native';
+import { BarChart3, CalendarDays, ChartLine, ChevronLeft, ChevronRight, ExternalLink, Repeat } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
@@ -337,9 +337,16 @@ function RecurringRow({ item, last }: { item: RecurringItem; last: boolean }) {
 
   return (
     <View style={[styles.recurring, !last && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-      <Text variant="headline" style={styles.cap}>
-        {item.item_key}
-      </Text>
+      <SpringPressable
+        onPress={() => router.push({ pathname: '/product', params: { name: item.item_key } })}
+        accessibilityHint={t('product.history')}
+        style={styles.product}
+      >
+        <Text variant="headline" style={[styles.cap, styles.flex]}>
+          {item.item_key}
+        </Text>
+        <ChartLine size={20} color={c.accent} />
+      </SpringPressable>
       <Text variant="footnote" color="textSecondary">
         {t('insights.bought', { n: item.purchases, price: money(item.last_unit_price_minor) })}
         {ref ? ` · ${size(ref.amount, ref.unit)} · ${per(ref.unit_price_minor, ref.base)}` : ''}
@@ -400,6 +407,7 @@ function RecurringRow({ item, last }: { item: RecurringItem; last: boolean }) {
 const styles = StyleSheet.create({
   title: { marginBottom: space.lg },
   pad: { paddingVertical: space.md },
+  product: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 32 },
   chartScroll: { marginTop: space.lg, marginBottom: space.sm },
   chart: { gap: STEP - BAR_WIDTH },
   column: { width: BAR_WIDTH, alignItems: 'center', gap: space.xs },

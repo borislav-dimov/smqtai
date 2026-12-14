@@ -175,6 +175,9 @@ export default function ReceiptScreen() {
             </Animated.View>
           )}
 
+          {read && r.merchant && (
+            <PrimaryButton title={t('receipt.shopPage', { shop: title })} variant="secondary" onPress={() => router.push({ pathname: '/shop', params: { name: title } })} style={styles.delete} />
+          )}
           {!reading && photo.data && <PrimaryButton title={t(photo.data.pdf ? 'receipt.pdf' : 'receipt.photo')} variant="secondary" onPress={openPhoto} style={styles.delete} />}
           {photo.data && !photo.data.pdf && <PhotoViewer uri={photo.data.uri} visible={viewing} onClose={() => setViewing(false)} />}
           {r.status !== 'duplicate' && <PrimaryButton title={t('receipt.delete')} variant="destructive" loading={del.isPending} onPress={confirmDelete} style={styles.delete} />}

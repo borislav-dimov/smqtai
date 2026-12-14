@@ -107,6 +107,12 @@ check((await as(B, `select * from price_rises('2026-11-01', '2026-12-01')`)).row
 await db.exec(`reset role; set role anon;`);
 for (const q of [`select add_due_expenses('2026-04-30')`, `select * from price_rises('2026-11-01', '2026-12-01')`, `select * from monthly_recaps`])
   try { await db.query(q); check(false, `anon: ${q}`); } catch { console.log('ok blocked: anon', q); }
+// Shopping list: private to its owner.
+await as(A, `insert into shopping_items (name) values ('Milk')`);
+check(Number((await as(B, `select count(*) from shopping_items`)).rows[0].count) === 0, 'B sees no A shopping list');
+await expectFail(B, `insert into shopping_items (owner_id, name) values ('${A}', 'x')`, 'B writes to A shopping list');
+await db.exec(`reset role; set role anon;`);
+try { await db.query(`select * from shopping_items`); check(false, 'anon shopping list'); } catch { console.log('ok blocked: anon shopping list'); }
 // Crash reports: users can add their own and read none.
 const crash = (extra = '', value = '') => `insert into crash_reports (message, fatal, app_version, platform${extra}) values ('Error', true, '1.0.0', 'android 36'${value})`;
 await as(A, crash());

@@ -3,7 +3,7 @@ import { radius, space, useColors } from '@/theme';
 import { SpringPressable } from './SpringPressable';
 import { Text } from './Text';
 
-type ChipProps = { label: string; color?: string; selected: boolean; onPress: () => void; role?: 'tab' | 'radio' };
+type ChipProps = { label: string; color?: string; selected: boolean; onPress: () => void; role?: 'tab' | 'radio' | 'button' };
 
 export function Chip({ label, color, selected, onPress, role = 'tab' }: ChipProps) {
   const c = useColors();

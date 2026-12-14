@@ -9,6 +9,7 @@ import { localDay } from '@/lib/dates';
 import { likePattern } from '@/lib/search';
 import { supabase } from '@/lib/supabase';
 import type { CategoryItem, OffersResult, ReceiptDetail, ReceiptItem, ReceiptRow, RecurringItem } from '@/types/db';
+import { productsOf, type Bought } from './products';
 
 const columns = 'id, purchased_at, currency, total_minor, status, merchant:merchants(name)';
 const itemColumns = 'id, name_original, name_normalized, quantity, unit_price_minor, total_price_minor, category:categories(name)';
@@ -199,6 +200,72 @@ export function useRecurringItems() {
       const { data, error } = await supabase.from('recurring_items').select('item_key, purchases, last_unit_price_minor, currency, last_bought_at').order('purchases', { ascending: false }).limit(5);
       if (error) throw error;
       return data as RecurringItem[];
+    },
+  });
+}
+
+const boughtColumns = `name_normalized, unit_price_minor, ${itemReceipt}`;
+
+/** Products from the newest purchases, most often bought first. */
+export function useProducts() {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ['receipts', session?.user.id, 'products'],
+    enabled: !!session,
+    queryFn: async () => {
+      // shortcut: newest 1000 lines (the server's own limit), group in SQL when people need older ones.
+      const { data, error } = await supabase
+        .from('receipt_items')
+        .select(boughtColumns)
+        .not('name_normalized', 'is', null)
+        .eq('receipt.status', 'processed')
+        .order('created_at', { ascending: false })
+        .limit(1000);
+      if (error) throw error;
+      return productsOf(data as unknown as Bought[]);
+    },
+  });
+}
+
+/** Every purchase of one product, oldest first. */
+export function useProductPrices(key: string) {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ['receipts', session?.user.id, 'prices', key],
+    enabled: !!session,
+    queryFn: async () => {
+      // shortcut: newest 200 purchases of a product, paginate if someone gets there.
+      const { data, error } = await supabase
+        .from('receipt_items')
+        .select(boughtColumns)
+        .eq('name_normalized', key)
+        .eq('receipt.status', 'processed')
+        .gt('unit_price_minor', 0)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      return (data as unknown as Bought[]).sort((a, b) => Date.parse(a.receipt.purchased_at) - Date.parse(b.receipt.purchased_at));
+    },
+  });
+}
+
+/** Processed receipts from the shop with this name, newest first, with their known products. */
+export function useShopReceipts(name: string) {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ['receipts', session?.user.id, 'shop', name],
+    enabled: !!session,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('receipts')
+        .select(`${columns.replace('merchants(name)', 'merchants!inner(name)')}, items:receipt_items(name_normalized, unit_price_minor)`)
+        .eq('merchant.name', name)
+        .eq('status', 'processed')
+        .not('items.name_normalized', 'is', null)
+        .order('purchased_at', { ascending: false })
+        .limit(RECEIPTS_LIMIT);
+      if (error) throw error;
+      return data as unknown as (ReceiptRow & { items: Omit<Bought, 'receipt'>[] })[];
     },
   });
 }
