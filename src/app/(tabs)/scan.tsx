@@ -3,13 +3,15 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { ScanLine } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { Text } from '@/components/ui/Text';
 import { useScanReceipt } from '@/features/receipts/api';
 import { ReceiptCamera } from '@/features/receipts/ReceiptCamera';
+import { ScanningPhoto } from '@/features/receipts/ScanningPhoto';
+import { useSharedFile } from '@/features/receipts/useSharedFile';
 import { useAccount } from '@/features/settings/api';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
@@ -36,6 +38,8 @@ export default function Scan() {
       },
     );
 
+  useSharedFile(run, () => Alert.alert(t('error.badFile')));
+
   const takePhoto = async () => {
     let perm = await ImagePicker.getCameraPermissionsAsync();
     if (!perm.granted && perm.canAskAgain) perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -53,9 +57,13 @@ export default function Scan() {
         {t('scan.title')}
       </Text>
       <View style={styles.center}>
-        <View style={[styles.mark, { backgroundColor: c.lensRest }]}>
-          {scan.isPending ? <ActivityIndicator color={c.accent} size="large" /> : <ScanLine size={44} color={c.accent} strokeWidth={1.6} />}
-        </View>
+        {scan.isPending ? (
+          <ScanningPhoto photo={{ uri: scan.variables.uri, pdf: scan.variables.uri.endsWith('.pdf') }} />
+        ) : (
+          <View style={[styles.mark, { backgroundColor: c.lensRest }]}>
+            <ScanLine size={44} color={c.accent} strokeWidth={1.6} />
+          </View>
+        )}
         <Text variant="headline" style={styles.text} accessibilityLiveRegion="polite">
           {scan.isPending ? t('scan.reading') : t('scan.title')}
         </Text>
@@ -63,19 +71,21 @@ export default function Scan() {
           {scan.isPending ? t('scan.readingBody') : t('scan.body')}
         </Text>
       </View>
-      <View style={styles.buttons}>
-        <PrimaryButton title={t('scan.camera')} onPress={takePhoto} loading={scan.isPending} />
-        <PrimaryButton
-          title={t('scan.library')}
-          variant="secondary"
-          disabled={scan.isPending}
-          onPress={async () => {
-            const picked = await ImagePicker.launchImageLibraryAsync(OPTIONS);
-            if (!picked.canceled && picked.assets[0]) run(picked.assets[0].uri);
-          }}
-        />
-        <PrimaryButton title={t('expense.add')} variant="plain" disabled={scan.isPending} onPress={() => router.push('/expense')} />
-      </View>
+      {/* Leaves the photo room on small screens while it uploads. */}
+      {!scan.isPending && (
+        <View style={styles.buttons}>
+          <PrimaryButton title={t('scan.camera')} onPress={takePhoto} />
+          <PrimaryButton
+            title={t('scan.library')}
+            variant="secondary"
+            onPress={async () => {
+              const picked = await ImagePicker.launchImageLibraryAsync(OPTIONS);
+              if (!picked.canceled && picked.assets[0]) run(picked.assets[0].uri);
+            }}
+          />
+          <PrimaryButton title={t('expense.add')} variant="plain" onPress={() => router.push('/expense')} />
+        </View>
+      )}
       <ReceiptCamera
         visible={camera}
         onClose={() => setCamera(false)}

@@ -14,7 +14,7 @@ type Prefs = {
   theme: ThemePref;
   /** Budget alerts already shown, per budget; key is user and month. */
   budgetAlerts: { key: string; levels: BudgetLevels } | null;
-  /** Times the opening animation has played; the first one is the full version. */
+  /** Times the opening animation has played; picks the next scene. */
   splashRuns: number;
   set: (p: Partial<Omit<Prefs, 'set'>>) => void;
 };

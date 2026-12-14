@@ -316,4 +316,12 @@ export const bg: Record<keyof typeof en, string> = {
   'privacy.signUp': 'С регистрацията потвърждавате, че сте прочели:',
   'crash.title': 'Нещо се повреди',
   'crash.body': 'Бележките ви са запазени. Опитайте отново или рестартирайте приложението, ако се повтаря.',
+  'home.perDay': 'Можете да харчите по {amount} на ден',
+  'receipts.today': 'Днес',
+  'receipts.yesterday': 'Вчера',
+  'receipts.hold': 'Задръжте',
+  'receipt.photo': 'Виж оригиналната снимка',
+  'receipt.pdf': 'Отвори оригиналния PDF',
+  'receipt.photoError': 'Снимката не можа да се отвори',
+  'error.badFile': 'Този файл не може да се прочете. Използвайте снимка или PDF на бележка до 10 MB.',
 };

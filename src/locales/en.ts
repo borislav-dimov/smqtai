@@ -314,4 +314,12 @@ export const en = {
   'privacy.signUp': 'By signing up, you confirm you have read the',
   'crash.title': 'Something broke',
   'crash.body': 'Your receipts are safe. Try again, or restart the app if this keeps happening.',
+  'home.perDay': 'You can spend {amount} a day',
+  'receipts.today': 'Today',
+  'receipts.yesterday': 'Yesterday',
+  'receipts.hold': 'Hold',
+  'receipt.photo': 'See the original photo',
+  'receipt.pdf': 'Open the original PDF',
+  'receipt.photoError': 'The photo couldn’t be opened',
+  'error.badFile': 'This file can’t be read. Use a photo or a PDF of a receipt, up to 10 MB.',
 };

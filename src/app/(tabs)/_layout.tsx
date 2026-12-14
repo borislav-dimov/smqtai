@@ -8,6 +8,7 @@ import { BudgetAlerts } from '@/features/budget/BudgetAlerts';
 import { PermissionPrimer } from '@/features/permissions/PermissionPrimer';
 import { RecapReminder } from '@/features/recap/RecapReminder';
 import { DueExpenses } from '@/features/repeating/api';
+import { useSplash } from '@/stores/splash';
 
 // Android blurs a BlurTargetView that sits beside the glass, so each tab screen is one and the
 // tab bar (a sibling of the screens) blurs whichever is focused.
@@ -29,6 +30,7 @@ function ScreenTarget({ routeKey, children }: { routeKey: string; children: Reac
 const styles = StyleSheet.create({ fill: { flex: 1 } });
 
 export default function TabsLayout() {
+  const splashDone = useSplash((s) => s.phase === 'done');
   return (
     <>
     <Tabs
@@ -44,7 +46,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="insights" />
       <Tabs.Screen name="profile" />
     </Tabs>
-    <PermissionPrimer />
+    {/* A popup would open on top of the splash. */}
+    {splashDone && <PermissionPrimer />}
     <BudgetAlerts />
     <DueExpenses />
     <RecapReminder />

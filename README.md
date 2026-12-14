@@ -74,7 +74,11 @@ Local build: `npx expo prebuild -p android`, then `cd android && ./gradlew assem
 
 `assets/icon-art.png` is the transparent artwork. `python scripts/gen-icons.py` (needs Pillow) builds the other icon files from it on the colour in `brand.iconBackground` (`src/config/brand.ts`). Icons and the native splash are baked in at build time, so make a new build after changing them (with a local `android/` or `ios/` folder, run `npx expo prebuild --clean` first).
 
-The animated opening (`src/features/splash/FeatureSplash.tsx`) takes over from the native splash: every scene on the first launch, one scene on later ones, and a tap skips it.
+The animated opening (`src/features/splash/FeatureSplash.tsx`) takes over from the native splash: a different scene each launch while the app loads underneath, and a tap skips it. It doesn't play until the welcome slideshow has been seen.
+
+## Sharing into the app
+
+A photo or PDF shared from another app opens the Scan tab and is read like any other receipt (`expo-sharing` in `app.config.ts`, `src/app/+native-intent.ts`, `src/features/receipts/useSharedFile.ts`). It needs a development or store build, because Expo Go can't appear in the share menu. On iOS the share extension needs the App Group `group.<bundle id>`, which EAS sets up when signing.
 
 ## Before a store release
 

@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Copy, ReceiptText, TriangleAlert } from 'lucide-react-native';
-import { useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useState, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { Card } from '@/components/ui/Card';
 import { SpringPressable } from '@/components/ui/SpringPressable';
@@ -10,8 +11,10 @@ import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { Text } from '@/components/ui/Text';
 import { brand } from '@/config/brand';
-import { isScanning, useDeleteReceipt, useKeepDuplicate, useReceipt, useRescan } from '@/features/receipts/api';
+import { isScanning, useDeleteReceipt, useKeepDuplicate, useReceipt, useReceiptPhoto, useRescan } from '@/features/receipts/api';
 import { DetailsSheet, ItemSheet, TotalSheet } from '@/features/receipts/EditSheets';
+import { PhotoViewer } from '@/features/receipts/PhotoViewer';
+import { ScanningPhoto } from '@/features/receipts/ScanningPhoto';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale } from '@/lib/money';
@@ -30,8 +33,25 @@ export default function ReceiptScreen() {
   const [editTotal, setEditTotal] = useState(false);
   const [editDetails, setEditDetails] = useState(false);
   const keep = useKeepDuplicate();
-  const read = r?.status === 'processed' || r?.status === 'duplicate';
+  const photo = useReceiptPhoto(id);
+  const [viewing, setViewing] = useState(false);
+  const scanned = r?.status === 'processed' || r?.status === 'duplicate';
   const scanning = !!r && (isScanning(r) || rescan.isPending);
+  // A receipt that finishes while being watched first shows its tick, then the result.
+  const [watched, setWatched] = useState(false);
+  if (scanning && !watched) setWatched(true);
+  const finishReading = useCallback(() => setWatched(false), []);
+  const reading = scanning || (watched && scanned);
+  const read = scanned && !reading;
+
+  const openPhoto = async () => {
+    if (!photo.data) return;
+    if (!photo.data.pdf) return setViewing(true);
+    // A PDF opens in the phone's own viewer, which needs a link rather than our local copy.
+    const fresh = photo.data.uri.startsWith('http') ? photo.data : await refetchPhoto();
+    if (fresh) Linking.openURL(fresh.uri).catch(() => Alert.alert(t('receipt.photoError')));
+  };
+  const refetchPhoto = async () => (await photo.refetch()).data;
 
   const confirmDelete = () =>
     Alert.alert(t('receipt.delete'), t('receipt.deleteConfirm'), [
@@ -69,10 +89,10 @@ export default function ReceiptScreen() {
             </>
           )}
 
-          {scanning && (
+          {reading && (
             <View style={styles.status} accessibilityLiveRegion="polite">
-              <ActivityIndicator color={c.accent} />
-              <Text variant="callout">{t('receipt.pending')}</Text>
+              <ScanningPhoto photo={photo.data} done={!scanning} onDone={finishReading} />
+              <Text variant="callout">{scanning ? t('receipt.pending') : t('common.done')}</Text>
             </View>
           )}
 
@@ -89,7 +109,7 @@ export default function ReceiptScreen() {
             </Card>
           )}
 
-          {r.status === 'duplicate' && (
+          {read && r.status === 'duplicate' && (
             <Card>
               <View style={styles.failed}>
                 <Copy size={26} color={c.accent} />
@@ -110,49 +130,53 @@ export default function ReceiptScreen() {
             </Text>
           )}
           {read && (
-            <Paper>
-              <SpringPressable onPress={() => setEditDetails(true)} pressedScale={0.98} accessibilityRole="button" accessibilityLabel={`${title}, ${when}`} accessibilityHint={t('receipt.editDetails')}>
-                <Mono style={[styles.center, styles.merchant]} numberOfLines={2}>
-                  {title.toUpperCase()}
+            <Animated.View entering={FadeIn.duration(300)}>
+              <Paper>
+                <SpringPressable onPress={() => setEditDetails(true)} pressedScale={0.98} accessibilityRole="button" accessibilityLabel={`${title}, ${when}`} accessibilityHint={t('receipt.editDetails')}>
+                  <Mono style={[styles.center, styles.merchant]} numberOfLines={2}>
+                    {title.toUpperCase()}
+                  </Mono>
+                  <Mono style={[styles.center, styles.muted]}>{when}</Mono>
+                </SpringPressable>
+                <Rule />
+                {r.items.map((it) => {
+                  const qty = Number(it.quantity);
+                  return (
+                    <SpringPressable
+                      key={it.id}
+                      onPress={() => setEditing(it)}
+                      pressedScale={0.98}
+                      style={styles.item}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${it.name_original}, ${money(it.total_price_minor)}`}
+                      accessibilityHint={t('receipt.editItem')}
+                    >
+                      <Mono numberOfLines={2}>{it.name_original}</Mono>
+                      <View style={styles.row}>
+                        <Mono style={styles.muted}>{qty !== 1 ? `  ${qty} × ${money(it.unit_price_minor)}` : ''}</Mono>
+                        <Mono>{money(it.total_price_minor)}</Mono>
+                      </View>
+                    </SpringPressable>
+                  );
+                })}
+                <Rule />
+                {r.subtotal_minor !== null && <Line label={t('receipt.subtotal')} value={money(r.subtotal_minor)} />}
+                {r.tax_minor !== null && <Line label={t('receipt.tax')} value={money(r.tax_minor)} />}
+                {!!r.discount_minor && <Line label={t('receipt.discount')} value={`−${money(r.discount_minor)}`} />}
+                <SpringPressable onPress={() => setEditTotal(true)} pressedScale={0.98} accessibilityRole="button" accessibilityHint={t('receipt.editTotal')}>
+                  <Line label={t('receipt.total')} value={money(r.total_minor)} strong />
+                </SpringPressable>
+                <Rule />
+                <Mono style={[styles.center, styles.muted]}>
+                  {t('receipt.count', { n: r.items.length })} · #{r.id.slice(0, 8).toUpperCase()}
                 </Mono>
-                <Mono style={[styles.center, styles.muted]}>{when}</Mono>
-              </SpringPressable>
-              <Rule />
-              {r.items.map((it) => {
-                const qty = Number(it.quantity);
-                return (
-                  <SpringPressable
-                    key={it.id}
-                    onPress={() => setEditing(it)}
-                    pressedScale={0.98}
-                    style={styles.item}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${it.name_original}, ${money(it.total_price_minor)}`}
-                    accessibilityHint={t('receipt.editItem')}
-                  >
-                    <Mono numberOfLines={2}>{it.name_original}</Mono>
-                    <View style={styles.row}>
-                      <Mono style={styles.muted}>{qty !== 1 ? `  ${qty} × ${money(it.unit_price_minor)}` : ''}</Mono>
-                      <Mono>{money(it.total_price_minor)}</Mono>
-                    </View>
-                  </SpringPressable>
-                );
-              })}
-              <Rule />
-              {r.subtotal_minor !== null && <Line label={t('receipt.subtotal')} value={money(r.subtotal_minor)} />}
-              {r.tax_minor !== null && <Line label={t('receipt.tax')} value={money(r.tax_minor)} />}
-              {!!r.discount_minor && <Line label={t('receipt.discount')} value={`−${money(r.discount_minor)}`} />}
-              <SpringPressable onPress={() => setEditTotal(true)} pressedScale={0.98} accessibilityRole="button" accessibilityHint={t('receipt.editTotal')}>
-                <Line label={t('receipt.total')} value={money(r.total_minor)} strong />
-              </SpringPressable>
-              <Rule />
-              <Mono style={[styles.center, styles.muted]}>
-                {t('receipt.count', { n: r.items.length })} · #{r.id.slice(0, 8).toUpperCase()}
-              </Mono>
-              <Mono style={[styles.center, styles.brand]}>{brand.name}</Mono>
-            </Paper>
+                <Mono style={[styles.center, styles.brand]}>{brand.name}</Mono>
+              </Paper>
+            </Animated.View>
           )}
 
+          {!reading && photo.data && <PrimaryButton title={t(photo.data.pdf ? 'receipt.pdf' : 'receipt.photo')} variant="secondary" onPress={openPhoto} style={styles.delete} />}
+          {photo.data && !photo.data.pdf && <PhotoViewer uri={photo.data.uri} visible={viewing} onClose={() => setViewing(false)} />}
           {r.status !== 'duplicate' && <PrimaryButton title={t('receipt.delete')} variant="destructive" loading={del.isPending} onPress={confirmDelete} style={styles.delete} />}
           <DetailsSheet receipt={r} visible={editDetails} onClose={() => setEditDetails(false)} />
           <ItemSheet receipt={r} item={editing} onClose={() => setEditing(null)} />
@@ -215,7 +239,7 @@ const styles = StyleSheet.create({
   full: { alignSelf: 'stretch', marginTop: space.sm },
   hint: { textAlign: 'center' },
   date: { marginTop: space.xs, marginBottom: space.xl },
-  status: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.lg },
+  status: { alignItems: 'center', gap: space.lg, paddingVertical: space.lg },
   failed: { alignItems: 'center', gap: space.sm, paddingBottom: space.md },
   paperWrap: { marginTop: space.sm, marginBottom: space.lg, filter: [{ dropShadow: { offsetX: 0, offsetY: 6, standardDeviation: 12, color: 'rgba(17,19,24,0.12)' } }] },
   paper: { backgroundColor: PAPER, paddingHorizontal: space.xl, paddingVertical: space.lg },

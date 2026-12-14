@@ -7,6 +7,7 @@ export function errorKey(e: unknown): TKey {
   if (code === 'invalid_credentials') return 'error.invalidCredentials';
   if (code === 'email_not_confirmed') return 'error.emailNotConfirmed';
   if (code === 'weak_password') return 'error.weakPassword';
+  if (code === 'bad_file') return 'error.badFile';
   if (code === 'same_password') return 'error.samePassword';
   if (code.startsWith('over_') || err?.status === 429) return 'error.rateLimit';
   if (err?.name === 'AuthRetryableFetchError' || /network|fetch/i.test(err?.message ?? '')) return 'error.network';

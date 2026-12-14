@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { CloudOff, TriangleAlert } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -13,11 +13,14 @@ import { FeatureSplash } from '@/features/splash/FeatureSplash';
 import { reportCrash, watchCrashes } from '@/lib/crash';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
-import { usePrefsHydrated } from '@/stores/prefs';
+import { usePrefs, usePrefsHydrated } from '@/stores/prefs';
+import { useSplash } from '@/stores/splash';
 import { palettes, useColors, useScheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 watchCrashes();
+
+const endSplash = () => useSplash.setState({ phase: 'done' });
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
@@ -62,8 +65,15 @@ function RootNavigator() {
   const signedIn = !!session;
   const setupDone = !!account.data?.settings?.setup_completed;
   const loading = !ready || !hydrated || (signedIn && account.isPending);
-  const [splash, setSplash] = useState(true);
-  const endSplash = useCallback(() => setSplash(false), []);
+  const phase = useSplash((s) => s.phase);
+
+  // New people get the welcome slideshow, which shows the same things, so the animated splash is skipped for them.
+  useEffect(() => {
+    if (hydrated && phase === 'wait') useSplash.setState({ phase: usePrefs.getState().onboardingDone ? 'play' : 'done' });
+  }, [hydrated, phase]);
+  useEffect(() => {
+    if (phase === 'done' && !loading) SplashScreen.hideAsync();
+  }, [phase, loading]);
 
   // Dev-only diagnostics: error code/message only, no user data.
   useEffect(() => {
@@ -76,7 +86,6 @@ function RootNavigator() {
 
   const navigator = (
     <ThemeProvider value={navTheme}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {signedIn && account.isError ? (
         <View style={{ flex: 1, justifyContent: 'center', backgroundColor: c.background }}>
           <EmptyState
@@ -116,10 +125,14 @@ function RootNavigator() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      {/* Screens wait for the splash, so their popups can't open on top of it. */}
-      {!loading && !splash && navigator}
-      {/* The native splash stays up until the saved language and launch count are known. */}
-      {splash && hydrated && <FeatureSplash ready={!loading} onDone={endSplash} />}
+      <StatusBar style={phase !== 'done' || scheme === 'dark' ? 'light' : 'dark'} />
+      {/* Loads while the splash plays on top, so Home is ready when it ends. */}
+      {!loading && (
+        <View style={{ flex: 1 }} importantForAccessibility={phase === 'done' ? 'auto' : 'no-hide-descendants'}>
+          {navigator}
+        </View>
+      )}
+      {phase === 'play' && <FeatureSplash ready={!loading} onDone={endSplash} />}
     </View>
   );
 }

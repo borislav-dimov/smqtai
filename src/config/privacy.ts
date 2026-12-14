@@ -4,7 +4,7 @@ import { brand } from './brand.ts';
 type Section = { title: string; body: string };
 
 // Describes what the code really does. Update it, and `privacyUpdated`, when data starts going somewhere new.
-export const privacyUpdated = '2026-12-13';
+export const privacyUpdated = '2026-12-14';
 
 const { name } = brand;
 
@@ -17,7 +17,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
         body: [
           '• Account: your email and an encrypted form of your password.',
           '• Profile: your name, country and city, if you enter them, plus language, currency, theme and budgets.',
-          '• Purchases: receipt photos and what is read from them (shop, date, products, prices), and expenses you type in. A photo shows everything printed on the receipt, which can include a loyalty card number or the last digits of a bank card.',
+          '• Purchases: receipt photos or PDFs and what is read from them (shop, date, products, prices), and expenses you type in. A photo shows everything printed on the receipt, which can include a loyalty card number or the last digits of a bank card.',
           '• Results made for you: cheaper offers and monthly summaries.',
           '• Error reports: when something in the app breaks, the technical error, app version and phone system. Numbers and email addresses are removed from the error text first.',
         ].join('\n'),
@@ -27,14 +27,14 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
         body: [
           '• Approximate location, only if you allow it: rounded to about 1 km and used to look for cheaper shops nearby.',
           '• Assistant chat: your questions and the answers are cleared when you leave the chat.',
-          '• Camera and photos: only the pictures you take or choose.',
+          '• Camera, photos and files: only what you take, choose or share with the app.',
         ].join('\n'),
       },
       {
         title: 'Google Gemini',
         body: [
           'The smart features use Google’s Gemini service. It receives only what each one needs:',
-          '• Scanning: the receipt photo.',
+          '• Scanning: the receipt photo or PDF.',
           '• Cheaper offers: the product, the price you paid, your city and country, and your approximate location if allowed.',
           '• Monthly summary: product names and percentages, without amounts.',
           '• Assistant: your question, your purchases from the last 12 months with amounts, your budgets, repeating expenses, city and country.',
@@ -77,7 +77,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
         body: [
           '• Профил: имейлът ви и паролата ви в криптиран вид.',
           '• Лични настройки: име, държава и град, ако ги въведете, както и език, валута, тема и бюджети.',
-          '• Покупки: снимките на бележките и разчетеното от тях (магазин, дата, продукти, цени), както и разходите, които въвеждате сами. На снимката се вижда всичко отпечатано на бележката, включително номер на клиентска карта или последните цифри на банкова карта, ако ги има.',
+          '• Покупки: снимките или PDF файловете на бележките и разчетеното от тях (магазин, дата, продукти, цени), както и разходите, които въвеждате сами. На снимката се вижда всичко отпечатано на бележката, включително номер на клиентска карта или последните цифри на банкова карта, ако ги има.',
           '• Резултати, направени за вас: по-евтини оферти и месечни обзори.',
           '• Доклади за грешки: когато нещо в приложението се повреди, пазим техническата грешка, версията на приложението и системата на телефона. Преди това от текста на грешката се махат числата и имейл адресите.',
         ].join('\n'),
@@ -87,14 +87,14 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
         body: [
           '• Приблизително местоположение, само ако разрешите: закръглено до около 1 км, за търсене на по-евтини магазини наблизо.',
           '• Чат с асистента: въпросите и отговорите се изчистват, когато излезете от чата.',
-          '• Камера и снимки: само снимките, които направите или изберете.',
+          '• Камера, снимки и файлове: само това, което снимате, изберете или споделите с приложението.',
         ].join('\n'),
       },
       {
         title: 'Google Gemini',
         body: [
           'Умните функции използват услугата Gemini на Google. Тя получава само нужното за всяка от тях:',
-          '• Сканиране: снимката на бележката.',
+          '• Сканиране: снимката или PDF файла на бележката.',
           '• По-евтини оферти: продукта, цената, която сте платили, града и държавата ви и приблизителното ви местоположение, ако е разрешено.',
           '• Месечен обзор: имена на продукти и проценти, без суми.',
           '• Асистент: въпроса ви, покупките ви от последните 12 месеца със сумите, бюджетите, повтарящите се разходи, града и държавата ви.',

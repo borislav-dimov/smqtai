@@ -134,7 +134,7 @@ function Slide({ n, i, width, progress, hidden }: { n: 1 | 2 | 3 | 4; i: number;
       importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
     >
       <Animated.View style={[styles.art, art]}>
-        <Illustration index={i} />
+        <Illustration index={i} active={!hidden} />
       </Animated.View>
       <Text variant="display" accessibilityRole="header" adjustsFontSizeToFit numberOfLines={3} style={styles.title}>
         {t(`onboarding.${n}.title` as TKey)}

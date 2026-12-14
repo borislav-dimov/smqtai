@@ -20,18 +20,20 @@ function monthRange(ago = 0) {
   return { start: new Date(now.getFullYear(), now.getMonth() - ago, 1).toISOString(), end: new Date(now.getFullYear(), now.getMonth() - ago + 1, 1).toISOString() };
 }
 
+// shortcut: unpaginated list, add cursor pagination when users have more.
+export const RECEIPTS_LIMIT = 500;
+
 export function useReceipts(limit?: number) {
   const { session } = useAuth();
   return useQuery({
     queryKey: ['receipts', session?.user.id, limit ?? 'all'],
     enabled: !!session,
     queryFn: async () => {
-      // shortcut: unpaginated list capped at 500, add cursor pagination when users have more.
       const { data, error } = await supabase
         .from('receipts')
         .select(columns)
         .order('purchased_at', { ascending: false })
-        .limit(limit ?? 500);
+        .limit(limit ?? RECEIPTS_LIMIT);
       if (error) throw error;
       return data as unknown as ReceiptRow[];
     },
@@ -239,8 +241,40 @@ async function scan(receiptId: string) {
   return res;
 }
 
+const MAX_BYTES = 10 * 1024 * 1024;
+const badFile = () => Object.assign(new Error('File could not be read'), { code: 'bad_file' });
+
+/** Plain JPEG, no larger than needed to read small print: smaller uploads and fewer image tokens for the model. */
+async function toJpeg(uri: string): Promise<string> {
+  try {
+    const ref = await ImageManipulator.manipulate(uri, { maxWidth: 1280, maxHeight: 2560 }).renderAsync();
+    return (await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.75 })).uri;
+  } catch {
+    throw badFile();
+  }
+}
+
+export type ReceiptPhoto = { uri: string; pdf: boolean };
+
+/** The photo or PDF a receipt was read from, as a short-lived private link; null for expenses typed in by hand. */
+export function useReceiptPhoto(id: string) {
+  return useQuery({
+    queryKey: ['photo', id],
+    // Links last an hour; a fresh one is made before that.
+    staleTime: 50 * 60_000,
+    queryFn: async (): Promise<ReceiptPhoto | null> => {
+      const { data: file, error } = await supabase.from('receipt_files').select('storage_path, mime_type').eq('receipt_id', id).limit(1).maybeSingle();
+      if (error) throw error;
+      if (!file) return null;
+      const { data, error: urlErr } = await supabase.storage.from('receipts').createSignedUrl(file.storage_path, 3600);
+      if (urlErr) throw urlErr;
+      return { uri: data.signedUrl, pdf: file.mime_type === 'application/pdf' };
+    },
+  });
+}
+
 /**
- * Uploads the photo privately and has the server read it. Idempotent for one `id`: retrying after a dropped
+ * Uploads the photo or PDF privately and has the server read it. Idempotent for one `id`: retrying after a dropped
  * connection reuses the same receipt, file path and file row, so nothing is saved twice.
  */
 export function useScanReceipt() {
@@ -249,15 +283,17 @@ export function useScanReceipt() {
   return useMutation({
     mutationFn: async ({ id, uri, currency }: { id: string; uri: string; currency: string }) => {
       const userId = session!.user.id;
-      // Plain JPEG, no larger than needed to read small print: smaller uploads and fewer image tokens for the model.
-      const ref = await ImageManipulator.manipulate(uri, { maxWidth: 1280, maxHeight: 2560 }).renderAsync();
-      const jpeg = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.75 });
-      const mime = 'image/jpeg';
-      const path = `${userId}/${id}/receipt.jpg`;
+      const pdf = uri.endsWith('.pdf');
+      const local = pdf ? uri : await toJpeg(uri);
+      const mime = pdf ? 'application/pdf' : 'image/jpeg';
+      const path = `${userId}/${id}/receipt.${pdf ? 'pdf' : 'jpg'}`;
       // RN fetch() can't reliably read local files (it returned a "File not found" body), so read via expo-file-system.
-      const bytes = await new File(jpeg.uri).arrayBuffer();
+      const bytes = await new File(local).arrayBuffer();
       const head = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));
-      if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) throw new Error('Photo could not be read');
+      if (!pdf && (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff)) throw badFile();
+      if (bytes.byteLength > MAX_BYTES) throw badFile();
+      // The receipt screen shows this copy right away instead of downloading it.
+      qc.setQueryData(['photo', id], { uri: local, pdf } satisfies ReceiptPhoto);
 
       // Photo first: if the connection drops here, nothing shows up in the app yet.
       const { error: upErr } = await supabase.storage.from('receipts').upload(path, bytes, { contentType: mime, upsert: true });

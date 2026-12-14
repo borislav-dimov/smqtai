@@ -57,6 +57,14 @@ const config: ExpoConfig = {
       'expo-location',
       { locationWhenInUsePermission: `${brand.name} uses your approximate location to find stores near you that sell the products you buy regularly for less.` },
     ],
+    // Receive a receipt photo or PDF from other apps. Needs a real build; Expo Go can't appear in the share menu.
+    [
+      'expo-sharing',
+      {
+        ios: { enabled: true, activationRule: { supportsImageWithMaxCount: 1, supportsFileWithMaxCount: 1 } },
+        android: { enabled: true, singleShareMimeTypes: ['image/*', 'application/pdf'] },
+      },
+    ],
     // Local budget alerts only, so no push entitlement.
     ['expo-notifications', { color: '#4A62CF', enableRemoteNotifications: false }],
     [

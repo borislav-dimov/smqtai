@@ -22,3 +22,9 @@ export function budgetAlerts(seen: BudgetLevels, now: BudgetLevels, complete: bo
   }
   return { next, fire };
 }
+
+/** What is left, split over the rest of `now`'s month, today included; 0 once nothing is left. Rounded down, so it never overspends. */
+export function perDay(left: number, now: Date): number {
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  return left > 0 ? Math.floor(left / days) : 0;
+}

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { BarChart3, ChevronRight, MessageCircle, ReceiptText, ScanLine, UserRound, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { BudgetRing } from '@/components/finance/BudgetRing';
 import { ReceiptRow } from '@/components/finance/ReceiptRow';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { AnimatedAmount } from '@/components/ui/AnimatedAmount';
@@ -19,6 +20,7 @@ import { useCategorySums, useMonthSums } from '@/features/receipts/totals';
 import { useAccount } from '@/features/settings/api';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale, sumInCurrency } from '@/lib/money';
+import { useSplash } from '@/stores/splash';
 import { radius, space, useColors } from '@/theme';
 
 export default function Home() {
@@ -28,6 +30,8 @@ export default function Home() {
   const month = useMonthReceiptTotals();
   const recent = useReceipts(5);
   const rates = useRates();
+  // Remounting the amount when the splash ends lets its count-up be seen.
+  const splashDone = useSplash((x) => x.phase === 'done');
 
   const name = account.data?.profile?.display_name;
   const currency = account.data?.settings?.currency ?? 'EUR';
@@ -59,17 +63,25 @@ export default function Home() {
 
       {/* Spending overview */}
       <View style={styles.hero}>
-        <Text variant="callout" color="textSecondary">
-          {t('home.spentThisMonth')} · {currency}
-        </Text>
         {month.isError ? (
           <Retry onPress={() => month.refetch()} />
-        ) : sum ? (
-          <AnimatedAmount minor={sum.total} currency={currency} language={lang} />
-        ) : (
+        ) : !sum ? (
           <View style={[styles.skeleton, { backgroundColor: c.field }]} />
+        ) : budget !== null ? (
+          <BudgetRing spent={sum.total} budget={budget} currency={currency}>
+            <Text variant="footnote" color="textSecondary" style={styles.center}>
+              {t('home.spentThisMonth')}
+            </Text>
+            <AnimatedAmount key={String(splashDone)} variant="title" minor={sum.total} currency={currency} language={lang} />
+          </BudgetRing>
+        ) : (
+          <>
+            <Text variant="callout" color="textSecondary">
+              {t('home.spentThisMonth')} · {currency}
+            </Text>
+            <AnimatedAmount key={String(splashDone)} minor={sum.total} currency={currency} language={lang} />
+          </>
         )}
-        {sum && budget !== null && <BudgetPill spent={sum.total} budget={budget} currency={currency} />}
         {sum && sum.excluded > 0 && (
           <Text variant="footnote" color="textSecondary" style={styles.center}>
             {t('home.excluded', { n: sum.excluded })}
@@ -224,29 +236,6 @@ function HeroGlow() {
   );
 }
 
-function BudgetPill({ spent, budget, currency }: { spent: number; budget: number; currency: string }) {
-  const { t, lang } = useT();
-  const c = useColors();
-  const over = spent > budget;
-  const fmt = (m: number) => formatMoney(m, currency, lang);
-  const ratio = budget > 0 ? Math.min(1, spent / budget) : 1;
-  return (
-    <View
-      style={[styles.pill, { backgroundColor: c.surface, boxShadow: c.raisedShadow }]}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
-    >
-      <Text variant="footnote" color={over ? 'danger' : 'text'} numeric>
-        {over ? t('home.budgetOver', { amount: fmt(spent - budget) }) : t('home.budgetLeft', { amount: fmt(budget - spent), budget: fmt(budget) })}
-      </Text>
-      <View style={[styles.track, { backgroundColor: c.lensRest }]}>
-        <View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: over ? c.danger : c.accent }]} />
-      </View>
-    </View>
-  );
-}
-
 function RoundAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   const c = useColors();
   return (
@@ -282,9 +271,6 @@ const styles = StyleSheet.create({
   avatar: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   hero: { alignItems: 'center', gap: space.sm, marginTop: space.xxxl, marginBottom: space.xxl },
   skeleton: { height: 52, width: 200, borderRadius: radius.sm },
-  pill: { alignItems: 'center', gap: 6, paddingHorizontal: space.lg, paddingVertical: space.sm + 2, borderRadius: radius.pill, marginTop: space.sm },
-  track: { width: 140, height: 4, borderRadius: 2, overflow: 'hidden' },
-  fill: { height: 4, borderRadius: 2 },
   actions: { flexDirection: 'row', justifyContent: 'center', gap: space.xxl, marginBottom: space.xxl },
   action: { alignItems: 'center', gap: space.sm, minWidth: 80 },
   circle: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },

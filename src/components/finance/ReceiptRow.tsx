@@ -6,6 +6,7 @@ import { useT } from '@/lib/i18n';
 import { formatMoney, shortDate } from '@/lib/money';
 import { space, useColors } from '@/theme';
 import type { ReceiptRow as Row } from '@/types/db';
+import { ShopBadge } from './ShopBadge';
 
 /** Shows the receipt in its original currency; historical values are never converted here. */
 export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) {
@@ -23,6 +24,7 @@ export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) 
       accessibilityLabel={`${merchant}, ${date}, ${amount}${status ? `, ${status}` : ''}`}
       style={[styles.row, !last && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
     >
+      <ShopBadge name={merchant} />
       <View style={styles.left}>
         <Text variant="callout" numberOfLines={1}>
           {merchant}
@@ -39,6 +41,6 @@ export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.lg - 2, gap: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, gap: space.md },
   left: { flex: 1, gap: 2 },
 });
