@@ -5,7 +5,6 @@ import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ItemRow } from '@/components/finance/ItemRow';
 import { HoldToDelete } from '@/components/finance/HoldToDelete';
-import { ReceiptRow } from '@/components/finance/ReceiptRow';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -96,12 +95,7 @@ export default function Receipts() {
               )}
             </View>
           );
-        if (row.kind === 'receipt')
-          return (
-            <HoldToDelete id={row.r.id}>
-              <ReceiptRow receipt={row.r} last={last} />
-            </HoldToDelete>
-          );
+        if (row.kind === 'receipt') return <HoldToDelete receipt={row.r} last={last} />;
         const rc = row.i.receipt;
         return (
           <SpringPressable pressedScale={0.985} onPress={() => open(rc.id)}>

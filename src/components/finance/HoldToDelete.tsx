@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Trash2 } from 'lucide-react-native';
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -10,11 +10,13 @@ import { useDeleteReceipt } from '@/features/receipts/api';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { space, useColors } from '@/theme';
+import type { ReceiptRow as Receipt } from '@/types/db';
+import { ReceiptRow } from './ReceiptRow';
 
 const HOLD_MS = 1200;
 
-/** Swiping the row right uncovers a delete button that must be held until it fills up; letting go early cancels. */
-export function HoldToDelete({ id, children }: { id: string; children: ReactNode }) {
+/** A receipt row. Holding it uncovers a delete button that must itself be held until it fills up; letting go early cancels, tapping the row closes it. */
+export function HoldToDelete({ receipt, last }: { receipt: Receipt; last?: boolean }) {
   const { t } = useT();
   const c = useColors();
   const swipe = useRef<SwipeableMethods>(null);
@@ -22,9 +24,13 @@ export function HoldToDelete({ id, children }: { id: string; children: ReactNode
   const fill = useSharedValue(0);
   const busy = del.isPending || del.isSuccess;
 
+  const open = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    swipe.current?.openLeft();
+  };
   const remove = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    del.mutate(id, {
+    del.mutate(receipt.id, {
       onError: (e) => {
         swipe.current?.close();
         fill.set(0);
@@ -48,9 +54,8 @@ export function HoldToDelete({ id, children }: { id: string; children: ReactNode
   return (
     <ReanimatedSwipeable
       ref={swipe}
-      friction={1.4}
-      overshootLeft={false}
-      dragOffsetFromLeft={16}
+      // Opens by holding the row, never by swiping.
+      enabled={false}
       // Rows are see-through, so without this the button would show behind a closed one.
       childrenContainerStyle={{ backgroundColor: c.background }}
       renderLeftActions={() => (
@@ -77,7 +82,7 @@ export function HoldToDelete({ id, children }: { id: string; children: ReactNode
         </View>
       )}
     >
-      {children}
+      <ReceiptRow receipt={receipt} last={last} onLongPress={open} />
     </ReanimatedSwipeable>
   );
 }

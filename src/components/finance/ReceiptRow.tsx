@@ -9,7 +9,7 @@ import type { ReceiptRow as Row } from '@/types/db';
 import { ShopBadge } from './ShopBadge';
 
 /** Shows the receipt in its original currency; historical values are never converted here. */
-export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) {
+export function ReceiptRow({ receipt, last, onLongPress }: { receipt: Row; last?: boolean; onLongPress?: () => void }) {
   const c = useColors();
   const { t, lang } = useT();
   const date = shortDate(receipt.purchased_at, lang);
@@ -21,6 +21,7 @@ export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) 
     <SpringPressable
       pressedScale={0.985}
       onPress={() => router.push({ pathname: '/receipt/[id]', params: { id: receipt.id } })}
+      onLongPress={onLongPress}
       accessibilityLabel={`${merchant}, ${date}, ${amount}${status ? `, ${status}` : ''}`}
       style={[styles.row, !last && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
     >
