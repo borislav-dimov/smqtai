@@ -87,6 +87,15 @@ A photo or PDF shared from another app opens the Scan tab and is read like any o
 - **Gemini:** use a key from a project with billing on. Google allows only its paid tier for apps offered to users in the EEA, Switzerland or the UK.
 - **Crashes:** JavaScript errors from release builds land in the `crash_reports` table, readable in the Supabase dashboard. Native crashes appear in Play Console and App Store Connect.
 
+## Test account
+
+Make a separate user in the Supabase dashboard (Authentication → Users → Add user → Create new user, with "Auto Confirm User" ticked). Put its email and password in `.env` as `TEST_EMAIL` and `TEST_PASSWORD`, then:
+
+```bash
+npm run seed:test        # adds six months of sample receipts
+npm run seed:test reset  # deletes that account's receipts and adds fresh ones
+```
+
 ## Structure
 
 ```
@@ -108,3 +117,9 @@ supabase/           migrations, functions (delete-account, scan-receipt, find-of
 - Amounts are integer minor units (`bigint` in Postgres). Item quantities are `numeric(12,3)`.
 - Every receipt keeps its original `currency` and amounts. BGN receipts are converted to EUR only when displayed, using the fixed rate 1 EUR = 1.95583 BGN with BigInt half-up rounding (`src/lib/money.ts`).
 - The monthly total counts only currencies that convert exactly (same currency, or EUR↔BGN). Receipts in other currencies are left out, and the dashboard shows how many were skipped.
+
+## License
+
+Copyright (C) 2026 Borislav Dimov. Licensed under the GNU General Public License v3.0: see [LICENSE](LICENSE).
+
+The project started from the Expo template, whose MIT notice is kept in [licenses/expo-template-MIT.txt](licenses/expo-template-MIT.txt).
