@@ -87,6 +87,10 @@ A photo or PDF shared from another app opens the Scan tab and is read like any o
 - **Gemini:** use a key from a project with billing on. Google allows only its paid tier for apps offered to users in the EEA, Switzerland or the UK.
 - **Crashes:** JavaScript errors from release builds land in the `crash_reports` table, readable in the Supabase dashboard. Native crashes appear in Play Console and App Store Connect.
 
+## Official shop prices
+
+Every night `.github/workflows/prices.yml` downloads the previous day's prices from [kolkostruva.bg open data](https://kolkostruva.bg/opendata) (КЗП), cleans them (`scripts/prices/clean.mjs`) and replaces the `store_prices` table in one transaction (`scripts/prices/load.sql`). It needs the repository secret `SUPABASE_DB_URL`: the Session pooler connection string from Supabase → Connect. It can also be started by hand under Actions → Load official prices → Run workflow.
+
 ## Test account
 
 Make a separate user in the Supabase dashboard (Authentication → Users → Add user → Create new user, with "Auto Confirm User" ticked). Put its email and password in `.env` as `TEST_EMAIL` and `TEST_PASSWORD`, then:

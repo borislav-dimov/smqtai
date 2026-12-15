@@ -123,5 +123,14 @@ try { await db.query(crash()); check(false, 'anon crash report'); } catch { cons
 await as(A, `insert into price_offers (item_key, offers) values ('milk 1l', '[]')`);
 console.log('B sees A offers:', (await as(B, `select count(*) from price_offers`)).rows[0].count);
 await expectFail(B, `insert into price_offers (owner_id, item_key) values ('${A}', 'x')`, 'B writes A offers');
+// Official prices: written only by the nightly loader, readable by any signed-in user, hidden from anon.
+await db.exec(`reset role; insert into price_stores (chain_id, chain, town, name, last_seen) values ('131071587', 'Lidl', '68134', 'Shop 1', current_date);
+  insert into price_products (chain_id, code, name, category, last_seen) values ('131071587', '1', 'Milk 1 l', 6, current_date);
+  insert into store_prices select s.id, p.id, 149, null from price_stores s, price_products p;`);
+check((await as(B, `select count(*)::int n from store_prices`)).rows[0].n === 1, 'B reads official prices');
+await expectFail(A, `update store_prices set price_minor = 1`, 'A changes an official price');
+await expectFail(A, `insert into price_products (chain_id, code, name, last_seen) values ('131071587', '2', 'x', current_date)`, 'A adds an official product');
+await db.exec(`reset role; set role anon;`);
+try { await db.query(`select * from store_prices`); check(false, 'anon official prices'); } catch { console.log('ok blocked: anon official prices'); }
 await db.exec(`reset role; delete from auth.users where id = '${A}'`);
 console.log('rows left for A after account delete:', (await db.query(`select (select count(*) from receipts) r, (select count(*) from receipt_items) i, (select count(*) from profiles where user_id='${A}') p`)).rows);

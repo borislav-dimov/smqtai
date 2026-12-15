@@ -1,0 +1,53 @@
+# Every night: downloads yesterday's official shop prices from kolkostruva.bg and loads them into Supabase.
+# Needs the repository secret SUPABASE_DB_URL (Supabase → Connect → Session pooler connection string).
+name: Load official prices
+
+on:
+  schedule:
+    - cron: '30 3 * * *' # 05:30 in Sofia in winter, 06:30 in summer
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'Day to load as YYYY-MM-DD (empty: the newest)'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency: prices
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Download the newest day
+        env:
+          DAY: ${{ inputs.day }}
+        run: |
+          set -euo pipefail
+          [[ -z "$DAY" || "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "Bad day: $DAY"; exit 1; }
+          for d in $DAY $(TZ=Europe/Sofia date -d yesterday +%F) $(TZ=Europe/Sofia date -d '2 days ago' +%F); do
+            if curl -fsSL --retry 3 --max-time 300 -o prices.zip "https://kolkostruva.bg/opendata_files/$d.zip"; then
+              echo "LOAD_DAY=$d" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "No price file found"; exit 1
+
+      - name: Clean
+        run: |
+          python3 -c "import zipfile; zipfile.ZipFile('prices.zip').extractall('raw')"
+          node scripts/prices/clean.mjs raw clean.csv
+
+      - name: Load into Supabase
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+          psql "$SUPABASE_DB_URL" -v day="$LOAD_DAY" -f scripts/prices/load.sql
