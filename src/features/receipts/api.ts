@@ -4,11 +4,10 @@ import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { CategoryKey } from '@/config/categories';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { approxLocation } from '@/features/permissions/PermissionPrimer';
 import { localDay } from '@/lib/dates';
 import { likePattern } from '@/lib/search';
 import { supabase } from '@/lib/supabase';
-import type { CategoryItem, OffersResult, ReceiptDetail, ReceiptItem, ReceiptRow, RecurringItem } from '@/types/db';
+import type { CategoryItem, ReceiptDetail, ReceiptItem, ReceiptRow, RecurringItem } from '@/types/db';
 import { productsOf, type Bought } from './products';
 
 const columns = 'id, purchased_at, currency, total_minor, status, merchant:merchants(name)';
@@ -266,21 +265,6 @@ export function useShopReceipts(name: string) {
         .limit(RECEIPTS_LIMIT);
       if (error) throw error;
       return data as unknown as (ReceiptRow & { items: Omit<Bought, 'receipt'>[] })[];
-    },
-  });
-}
-
-/** Cheaper nearby offers; the server caches each search for a week. */
-export function useOffers(itemKey: string) {
-  return useQuery({
-    queryKey: ['offers', itemKey],
-    staleTime: 6 * 3_600_000,
-    retry: false,
-    queryFn: async () => {
-      const loc = await approxLocation().catch(() => null);
-      const { data, error } = await supabase.functions.invoke('find-offers', { body: { item_key: itemKey, ...(loc && { lat: loc.lat, lng: loc.lng }) } });
-      if (error) throw error;
-      return data as OffersResult;
     },
   });
 }

@@ -53,22 +53,3 @@ export type CategoryItem = ReceiptItem & { receipt: { id: string; purchased_at: 
 export type RecurringItem = { item_key: string; purchases: number; last_unit_price_minor: number; currency: string; last_bought_at: string };
 
 export type PackUnit = 'g' | 'kg' | 'ml' | 'l' | 'pc';
-/** Package price and size; unit_price_minor is the price per 1 `base` (kg, l or piece). */
-export type Offer = {
-  store: string;
-  location: string;
-  price_minor: number;
-  currency: string;
-  amount: number;
-  unit: PackUnit;
-  base: 'kg' | 'l' | 'pc';
-  unit_price_minor: number;
-  same_product: boolean;
-  url: string;
-};
-export type OffersResult = {
-  offers: Offer[];
-  sources: { uri: string; title: string }[];
-  reference: { amount: number; unit: PackUnit; base: 'kg' | 'l' | 'pc'; unit_price_minor: number } | null;
-  checked_at: string;
-};

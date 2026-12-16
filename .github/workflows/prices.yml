@@ -1,4 +1,5 @@
-# Every night: downloads yesterday's official shop prices from kolkostruva.bg and loads them into Supabase.
+# Every night: downloads yesterday's official shop prices from kolkostruva.bg, loads them into Supabase and places
+# new shops on the map (OpenStreetMap's Nominatim, one request a second, so at most 700 shops a night).
 # Needs the repository secret SUPABASE_DB_URL (Supabase → Connect → Session pooler connection string).
 name: Load official prices
 
@@ -19,7 +20,7 @@ concurrency: prices
 jobs:
   load:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,3 +52,11 @@ jobs:
         run: |
           command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
           psql "$SUPABASE_DB_URL" -v day="$LOAD_DAY" -f scripts/prices/load.sql
+
+      - name: Place new shops on the map
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "\copy (select id, town, name from public.price_stores where lat is null order by id) to 'todo.csv' with (format csv)"
+          node scripts/prices/geocode.mjs todo.csv placed.csv 700
+          psql "$SUPABASE_DB_URL" -f scripts/prices/place.sql

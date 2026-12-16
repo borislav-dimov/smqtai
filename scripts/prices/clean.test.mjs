@@ -21,6 +21,7 @@ test('cleanRow keeps real sale prices and drops unusable rows', () => {
   assert.equal(cleanRow(row('1.5', '', '1972047017'))[4], null);
   assert.equal(cleanRow(['068134', ...row('1', '').slice(1)])[0], '68134');
   assert.equal(cleanRow(['00151', ...row('1', '').slice(1)])[0], '00151');
+  assert.equal(cleanRow(['151', ...row('1', '').slice(1)])[0], '00151');
   assert.equal(cleanRow(row('', '')), null);
   assert.equal(cleanRow(row('0', '')), null);
   assert.equal(cleanRow(row('abc', '')), null);

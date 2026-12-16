@@ -114,6 +114,7 @@ function RootNavigator() {
             <Stack.Screen name="shopping" />
             <Stack.Screen name="product" />
             <Stack.Screen name="shop" />
+            <Stack.Screen name="offers" />
             <Stack.Screen name="recap/[month]" />
           </Stack.Protected>
           <Stack.Protected guard={signedIn}>

@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { matchPrompt, toMatches } from './matching.ts';
+
+const list = [
+  { name: 'МЛЯКО ПРЯСНО ВЕРЕЯ 3% 1 Л', ids: [1, 2] },
+  { name: 'Прясно мляко Olympus 3% 500 мл', ids: [3] },
+  { name: 'Кисело мляко 2% 400 г', ids: [4] },
+];
+
+test('matchPrompt numbers every candidate', () => {
+  assert.match(matchPrompt('прясно мляко 1 л', list), /\n0\. МЛЯКО ПРЯСНО ВЕРЕЯ 3% 1 Л\n1\. Прясно мляко Olympus/);
+});
+
+test('toMatches keeps comparable picks once and works out the price per litre', () => {
+  const picked = {
+    reference: { amount: 1, unit: 'l' as const },
+    matches: [
+      { n: 0, same_product: true, amount: 1, unit: 'l' as const },
+      { n: 1, same_product: false, amount: 500, unit: 'ml' as const },
+      { n: 1, same_product: false, amount: 500, unit: 'ml' as const }, // picked twice
+      { n: 2, same_product: false, amount: 400, unit: 'g' as const }, // per kg, can't compare with per litre
+      { n: 9, same_product: true, amount: 1, unit: 'l' as const }, // not in the list
+    ],
+  };
+  const { reference, matches } = toMatches(picked, list, 178, 'EUR');
+  assert.deepEqual(reference, { amount: 1, unit: 'l', base: 'l', unit_price_minor: 178, currency: 'EUR' });
+  assert.deepEqual(matches.map((m) => m.ids), [[1, 2], [3]]);
+  assert.deepEqual(toMatches(null, list, 178, 'EUR'), { reference: null, matches: [] });
+});

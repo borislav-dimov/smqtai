@@ -4,7 +4,7 @@ import { brand } from './brand.ts';
 type Section = { title: string; body: string };
 
 // Describes what the code really does. Update it, and `privacyUpdated`, when data starts going somewhere new.
-export const privacyUpdated = '2026-12-14';
+export const privacyUpdated = '2026-12-15';
 
 const { name } = brand;
 
@@ -36,7 +36,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
         body: [
           'The smart features use Google’s Gemini service. It receives only what each one needs:',
           '• Scanning: the receipt photo or PDF.',
-          '• Cheaper offers: the product, the price you paid, your city and country, and your approximate location if allowed.',
+          '• Cheaper offers: only the product’s name. Your location stays out of it: the app looks up shops near you in the official price list itself.',
           '• Monthly summary: product names and percentages, without amounts.',
           '• Assistant: your question, your purchases from the last 12 months with amounts, your budgets, repeating expenses, city and country.',
           'Your name and email are not added to these requests. Google handles the data under its Gemini API terms and may process it outside your country. When an answer needs a web search, Google keeps the request and the answer for 30 days.',
@@ -48,6 +48,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
           '• Supabase stores accounts, receipts and photos for us, on servers in London, United Kingdom.',
           '• An email provider delivers messages about your account, such as confirming your address or a new password.',
           '• Frankfurter supplies exchange rates. The request contains nothing about you, but like any website it sees your internet address.',
+          '• OpenStreetMap supplies the map of cheaper shops. Its servers see your internet address and which part of the map is shown, which is around you.',
         ].join('\n'),
       },
       {
@@ -97,7 +98,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
         body: [
           'Умните функции използват услугата Gemini на Google. Тя получава само нужното за всяка от тях:',
           '• Сканиране: снимката или PDF файла на бележката.',
-          '• По-евтини оферти: продукта, цената, която сте платили, града и държавата ви и приблизителното ви местоположение, ако е разрешено.',
+          '• По-евтини оферти: само името на продукта. Местоположението ви не участва: приложението само търси магазините около вас в официалния списък с цени.',
           '• Месечен обзор: имена на продукти и проценти, без суми.',
           '• Асистент: въпроса ви, покупките ви от последните 12 месеца със сумите, бюджетите, повтарящите се разходи, града и държавата ви.',
           'Името и имейлът ви не се добавят към тези заявки. Google обработва данните според условията на Gemini API и може да го прави извън вашата държава. Когато за отговора е нужно търсене в интернет, Google пази заявката и отговора 30 дни.',
@@ -109,6 +110,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
           '• Supabase съхранява профилите, бележките и снимките вместо нас, на сървъри в Лондон, Великобритания.',
           '• Доставчик на имейл изпраща съобщенията за профила ви, например за потвърждаване на адреса или нова парола.',
           '• Frankfurter дава валутните курсове. Заявката не съдържа нищо за вас, но като всеки сайт той вижда интернет адреса ви.',
+          '• OpenStreetMap дава картата с по-евтините магазини. Сървърите му виждат интернет адреса ви и коя част от картата се показва, а тя е около вас.',
         ].join('\n'),
       },
       {

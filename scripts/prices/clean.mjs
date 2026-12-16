@@ -34,8 +34,9 @@ export function cleanRow(row) {
   // Chains write "no sale" as empty, 0 or the regular price.
   const promoMinor = toMinor(promo.replace(/\.$/, ''), 'EUR');
   const category = /^\d+$/.test(cat) && +cat >= 1 && +cat <= 101 ? +cat : null;
-  // ЕКАТТЕ codes are 5 digits; some chains add a leading zero ("068134" is Sofia, 68134).
-  return [town.replace(/^0+(?=\d{5}$)/, ''), store, code, name, category, priceMinor, promoMinor && promoMinor > 0 && promoMinor < priceMinor ? promoMinor : null];
+  // ЕКАТТЕ codes are 5 digits; chains add or drop leading zeros ("068134" is 68134, "151" is 00151).
+  const ekatte = /^\d{1,6}$/.test(town) && +town < 100000 ? String(+town).padStart(5, '0') : town;
+  return [ekatte, store, code, name, category, priceMinor, promoMinor && promoMinor > 0 && promoMinor < priceMinor ? promoMinor : null];
 }
 
 const csvField = (v) => (v === null ? '' : typeof v === 'number' ? String(v) : `"${v.replace(/"/g, '""')}"`);

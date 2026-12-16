@@ -1,19 +1,20 @@
 // RLS/constraint check: runs the migration on PGlite with stubbed Supabase auth/storage schemas.
 // Usage: npm run test:db
 import { PGlite } from '@electric-sql/pglite';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { readdirSync, readFileSync } from 'node:fs';
-const db = new PGlite();
+const db = new PGlite({ extensions: { pg_trgm } });
 const A = '11111111-1111-1111-1111-111111111111', B = '22222222-2222-2222-2222-222222222222';
 await db.exec(`
 create role anon; create role authenticated;
-create schema auth; create schema storage;
+create schema auth; create schema storage; create schema extensions;
 create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 create table storage.buckets (id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id serial primary key, bucket_id text, name text);
 create function storage.foldername(name text) returns text[] language sql as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name,'/'),1)-1] $$;
 alter table storage.objects enable row level security;
-grant usage on schema public, auth, storage to authenticated, anon;
+grant usage on schema public, auth, storage, extensions to authenticated, anon;
 grant execute on all functions in schema auth to authenticated;
 `);
 const dir = new URL('../migrations/', import.meta.url);
@@ -120,14 +121,17 @@ await expectFail(B, crash(', owner_id', `, '${A}'`), 'B reports a crash as A');
 await expectFail(A, `select * from crash_reports`, 'A reads crash reports');
 await db.exec(`reset role; set role anon;`);
 try { await db.query(crash()); check(false, 'anon crash report'); } catch { console.log('ok blocked: anon crash report'); }
-await as(A, `insert into price_offers (item_key, offers) values ('milk 1l', '[]')`);
-console.log('B sees A offers:', (await as(B, `select count(*) from price_offers`)).rows[0].count);
-await expectFail(B, `insert into price_offers (owner_id, item_key) values ('${A}', 'x')`, 'B writes A offers');
+await as(A, `insert into product_matches (item_key, matches) values ('milk 1l', '[]')`);
+check(Number((await as(B, `select count(*) from product_matches`)).rows[0].count) === 0, 'B cannot see A product matches');
+await expectFail(B, `insert into product_matches (owner_id, item_key) values ('${A}', 'x')`, 'B writes A product matches');
 // Official prices: written only by the nightly loader, readable by any signed-in user, hidden from anon.
 await db.exec(`reset role; insert into price_stores (chain_id, chain, town, name, last_seen) values ('131071587', 'Lidl', '68134', 'Shop 1', current_date);
   insert into price_products (chain_id, code, name, category, last_seen) values ('131071587', '1', 'Milk 1 l', 6, current_date);
   insert into store_prices select s.id, p.id, 149, null from price_stores s, price_products p;`);
 check((await as(B, `select count(*)::int n from store_prices`)).rows[0].n === 1, 'B reads official prices');
+check((await as(B, `select ids from price_candidates('прясно мляко 1 л')`)).rows.length === 0 && (await as(B, `select ids from price_candidates('milk')`)).rows.length === 1, 'price_candidates finds similar names');
+await db.exec(`reset role; set role anon;`);
+try { await db.query(`select * from price_candidates('milk')`); check(false, 'anon price_candidates'); } catch { console.log('ok blocked: anon price_candidates'); }
 await expectFail(A, `update store_prices set price_minor = 1`, 'A changes an official price');
 await expectFail(A, `insert into price_products (chain_id, code, name, last_seen) values ('131071587', '2', 'x', current_date)`, 'A adds an official product');
 await db.exec(`reset role; set role anon;`);

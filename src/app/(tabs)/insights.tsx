@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { BarChart3, CalendarDays, ChartLine, ChevronLeft, ChevronRight, ExternalLink, Repeat } from 'lucide-react-native';
+import { BarChart3, CalendarDays, ChartLine, ChevronLeft, ChevronRight, MapPinned, Repeat } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { OfferRow } from '@/components/finance/OfferRow';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Card } from '@/components/ui/Card';
@@ -13,7 +14,8 @@ import { Text } from '@/components/ui/Text';
 import { CATEGORIES } from '@/config/categories';
 import { useCategoryBudgets } from '@/features/budget/api';
 import { monthKey } from '@/features/recap/api';
-import { useOffers, useRecurringItems } from '@/features/receipts/api';
+import { useOffers } from '@/features/offers/api';
+import { useRecurringItems } from '@/features/receipts/api';
 import { useCategorySums, useMonthSums } from '@/features/receipts/totals';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale } from '@/lib/money';
@@ -318,22 +320,14 @@ function ByCategory({ ago }: { ago: number }) {
   );
 }
 
-/** A product bought repeatedly, with cheaper offers near the user, compared per kg / l / piece (searched automatically). */
+/** A product bought repeatedly, with the cheapest shops nearby that sell it for less today (official prices). */
 function RecurringRow({ item, last }: { item: RecurringItem; last: boolean }) {
   const { t, lang } = useT();
   const c = useColors();
   const offers = useOffers(item.item_key);
-  const money = (m: number, cur = item.currency) => formatMoney(m, cur, lang);
   const ref = offers.data?.reference;
-  const per = (m: number, base: string) => `${money(m)}/${t(`unit.${base as 'kg'}`)}`;
-  const size = (amount: number, unit: string) => `${Number(amount.toFixed(3))} ${t(`unit.${unit as 'kg'}`)}`;
-  const host = (url: string) => {
-    try {
-      return new URL(url).hostname.replace(/^www\./, '');
-    } catch {
-      return url;
-    }
-  };
+  const list = offers.data?.offers ?? [];
+  const showAll = () => router.push({ pathname: '/offers', params: { name: item.item_key } });
 
   return (
     <View style={[styles.recurring, !last && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
@@ -348,8 +342,8 @@ function RecurringRow({ item, last }: { item: RecurringItem; last: boolean }) {
         <ChartLine size={20} color={c.accent} />
       </SpringPressable>
       <Text variant="footnote" color="textSecondary">
-        {t('insights.bought', { n: item.purchases, price: money(item.last_unit_price_minor) })}
-        {ref ? ` · ${size(ref.amount, ref.unit)} · ${per(ref.unit_price_minor, ref.base)}` : ''}
+        {t('insights.bought', { n: item.purchases, price: formatMoney(item.last_unit_price_minor, item.currency, lang) })}
+        {ref ? ` · ${formatMoney(ref.unit_price_minor, ref.currency, lang)}/${t(`unit.${ref.base}`)}` : ''}
       </Text>
       {offers.isPending ? (
         <View style={styles.searching}>
@@ -362,43 +356,22 @@ function RecurringRow({ item, last }: { item: RecurringItem; last: boolean }) {
         <Text variant="footnote" color="textSecondary" style={styles.note}>
           {t('insights.offersError')}
         </Text>
-      ) : offers.data.offers.length === 0 ? (
+      ) : list.length === 0 ? (
         <Text variant="footnote" color="textSecondary" style={styles.note}>
           {t('insights.noOffers')}
         </Text>
       ) : (
-        offers.data.offers.map((o) => (
-          <SpringPressable
-            key={`${o.store}-${o.location}-${o.price_minor}-${o.amount}`}
-            onPress={() => void Linking.openURL(o.url)}
-            accessibilityRole="link"
-            accessibilityHint={host(o.url)}
-            style={[styles.offer, { backgroundColor: c.field }]}
-          >
-            <View style={styles.flex}>
-              <Text variant="callout" numberOfLines={1}>
-                {o.store}
-              </Text>
-              <Text variant="footnote" color="textSecondary" numberOfLines={1}>
-                {[o.location, `${size(o.amount, o.unit)} ${t('insights.for')} ${money(o.price_minor, o.currency)}`, o.same_product ? null : t('insights.similar')].filter(Boolean).join(' · ')}
-              </Text>
-              <Text variant="caption" color="accent" numberOfLines={1}>
-                {t('insights.source', { site: host(o.url) })}
-              </Text>
-            </View>
-            <View style={styles.price}>
-              <Text variant="callout" numeric>
-                {per(o.unit_price_minor, o.base)}
-              </Text>
-              {ref && (
-                <Text variant="caption" color="savings">
-                  {t('insights.savePer', { amount: per(ref.unit_price_minor - o.unit_price_minor, o.base) })}
-                </Text>
-              )}
-            </View>
-            <ExternalLink size={16} color={c.textSecondary} />
+        <View style={styles.offers}>
+          {list.slice(0, 3).map((o) => (
+            <OfferRow key={o.store.id} offer={o} />
+          ))}
+          <SpringPressable onPress={showAll} accessibilityRole="button" style={styles.mapLink}>
+            <MapPinned size={18} color={c.accent} />
+            <Text variant="callout" color="accent">
+              {t('offers.showMap', { n: list.length })}
+            </Text>
           </SpringPressable>
-        ))
+        </View>
       )}
     </View>
   );
@@ -433,6 +406,6 @@ const styles = StyleSheet.create({
   recurring: { paddingVertical: space.md, gap: 4 },
   searching: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
   note: { marginTop: space.sm },
-  offer: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md, marginTop: space.sm },
-  price: { alignItems: 'flex-end', gap: 2 },
+  offers: { gap: space.sm, marginTop: space.sm },
+  mapLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
 });
