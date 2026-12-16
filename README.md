@@ -93,7 +93,7 @@ Every night `.github/workflows/prices.yml` downloads the previous day's prices f
 
 Then it puts every new shop on the map (`scripts/prices/geocode.mjs`) at the centre of its town, from `scripts/prices/towns.json` (OpenStreetMap places by ЕКАТТЕ code, © OpenStreetMap contributors, ODbL), and looks up the street addresses of up to 700 shops a night through OpenStreetMap's Nominatim, at one request a second.
 
-The app's cheaper offers (`find-offers`, `src/features/offers/`) use this data: the database lists official product names that look like the user's product (`price_candidates`, pg_trgm), Gemini picks the same product or one of the same kind (cached 30 days), and the app reads today's prices in shops within 15 km and shows them in a list and on a zoomable Esri street map (raster tiles, no key), where a shop opens in Google Maps, Apple Maps, Waze or another maps app.
+The app's cheaper offers (`find-offers`, `src/features/offers/`) use this data: the database lists official product names that look like the user's product (`price_candidates`, pg_trgm), Gemini picks the same product or one of the same kind (cached 30 days), and the app reads today's prices in shops within 15 km and shows them in a list and on a MapLibre vector map with OpenFreeMap's styles (Liberty in light mode, Dark in dark mode, no key), where a shop opens in Google Maps, Apple Maps, Waze or another maps app.
 
 ## Test account
 

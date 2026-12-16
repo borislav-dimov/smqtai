@@ -48,7 +48,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
           '• Supabase stores accounts, receipts and photos for us, on servers in London, United Kingdom.',
           '• An email provider delivers messages about your account, such as confirming your address or a new password.',
           '• Frankfurter supplies exchange rates. The request contains nothing about you, but like any website it sees your internet address.',
-          '• Esri supplies the map of cheaper shops. Its servers see your internet address and which part of the map is shown, which is around you.',
+          '• OpenFreeMap supplies the map of cheaper shops (map data © OpenStreetMap contributors). Its servers see your internet address and which part of the map is shown, which is around you.',
         ].join('\n'),
       },
       {
@@ -110,7 +110,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
           '• Supabase съхранява профилите, бележките и снимките вместо нас, на сървъри в Лондон, Великобритания.',
           '• Доставчик на имейл изпраща съобщенията за профила ви, например за потвърждаване на адреса или нова парола.',
           '• Frankfurter дава валутните курсове. Заявката не съдържа нищо за вас, но като всеки сайт той вижда интернет адреса ви.',
-          '• Esri дава картата с по-евтините магазини. Сървърите ѝ виждат интернет адреса ви и коя част от картата се показва, а тя е около вас.',
+          '• OpenFreeMap дава картата с по-евтините магазини (картни данни © сътрудниците на OpenStreetMap). Сървърите му виждат интернет адреса ви и коя част от картата се показва, а тя е около вас.',
         ].join('\n'),
       },
       {

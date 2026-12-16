@@ -17,6 +17,8 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
+  // Links the project to EAS Build (expo.dev/accounts/bob4o_btw/projects/smqtai).
+  extra: { eas: { projectId: '0da5e051-74ef-4283-92b4-68a2727013fd' } },
   ios: {
     supportsTablet: false,
     bundleIdentifier: brand.bundleId,
@@ -35,6 +37,8 @@ const config: ExpoConfig = {
   web: { favicon: './assets/favicon.png' },
   plugins: [
     'expo-router',
+    // MapLibre draws the offers map; required on iOS, where it adds its Podfile step.
+    '@maplibre/maplibre-react-native',
     'expo-secure-store',
     'expo-localization',
     [
