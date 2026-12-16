@@ -91,9 +91,9 @@ A photo or PDF shared from another app opens the Scan tab and is read like any o
 
 Every night `.github/workflows/prices.yml` downloads the previous day's prices from [kolkostruva.bg open data](https://kolkostruva.bg/opendata) (КЗП), cleans them (`scripts/prices/clean.mjs`) and replaces the `store_prices` table in one transaction (`scripts/prices/load.sql`). It needs the repository secret `SUPABASE_DB_URL`: the Session pooler connection string from Supabase → Connect. It can also be started by hand under Actions → Load official prices → Run workflow.
 
-Then it places up to 700 new shops a night on the map (`scripts/prices/geocode.mjs`): the street address through OpenStreetMap's Nominatim at one request a second, or else the centre of the shop's town from `scripts/prices/towns.json` (OpenStreetMap places by ЕКАТТЕ code, © OpenStreetMap contributors, ODbL).
+Then it puts every new shop on the map (`scripts/prices/geocode.mjs`) at the centre of its town, from `scripts/prices/towns.json` (OpenStreetMap places by ЕКАТТЕ code, © OpenStreetMap contributors, ODbL), and looks up the street addresses of up to 700 shops a night through OpenStreetMap's Nominatim, at one request a second.
 
-The app's cheaper offers (`find-offers`, `src/features/offers/`) use this data: the database lists official product names that look like the user's product (`price_candidates`, pg_trgm), Gemini picks the same product or one of the same kind (cached 30 days), and the app reads today's prices in shops within 15 km and shows them in a list and on an OpenStreetMap map.
+The app's cheaper offers (`find-offers`, `src/features/offers/`) use this data: the database lists official product names that look like the user's product (`price_candidates`, pg_trgm), Gemini picks the same product or one of the same kind (cached 30 days), and the app reads today's prices in shops within 15 km and shows them in a list and on a zoomable Esri street map (raster tiles, no key), where a shop opens in Google Maps, Apple Maps, Waze or another maps app.
 
 ## Test account
 

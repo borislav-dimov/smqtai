@@ -22,7 +22,8 @@ export function useOffers(itemKey: string) {
   return useQuery({
     queryKey: ['offers', itemKey],
     staleTime: 3_600_000,
-    retry: false,
+    // Gemini is sometimes busy for a moment; a product with no matches is no error.
+    retry: 2,
     queryFn: async (): Promise<Offers> => {
       const { data, error } = await supabase.functions.invoke('find-offers', { body: { item_key: itemKey } });
       if (error) throw error;

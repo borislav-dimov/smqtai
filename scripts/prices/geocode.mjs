@@ -1,6 +1,8 @@
-// Finds coordinates for shops that have none yet: the street address through OpenStreetMap's Nominatim,
-// otherwise the centre of the shop's town (from towns.json, OpenStreetMap places by ЕКАТТЕ code).
-// Usage: node scripts/prices/geocode.mjs <todo.csv: id,town,name> <out.csv: id,lat,lng,precise> [max shops]
+// Finds coordinates for shops not looked up yet: the street address through OpenStreetMap's Nominatim for up to
+// [max] shops, otherwise the centre of the shop's town (from towns.json, OpenStreetMap places by ЕКАТТЕ code).
+// precise is true at the street address, false when the address couldn't be found, and empty for shops left at
+// their town's centre until a later night looks them up.
+// Usage: node scripts/prices/geocode.mjs <todo.csv: id,town,name> <out.csv: id,lat,lng,precise> [max lookups]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseCsv } from './clean.mjs';
 
@@ -42,32 +44,33 @@ async function nominatim(query) {
 
 if (import.meta.main) {
   const [todoPath, outPath, max = '1200'] = process.argv.slice(2);
-  const todo = parseCsv(readFileSync(todoPath, 'utf8')).filter((r) => r.length >= 3).slice(0, Number(max));
+  const todo = parseCsv(readFileSync(todoPath, 'utf8')).filter((r) => r.length >= 3);
   const out = [];
-  let precise = 0, refused = 0;
+  let precise = 0, refused = 0, lookups = Number(max);
   for (const [id, code, name] of todo) {
     const town = TOWNS[code];
     if (!town) continue;
     const centre = { lat: town[1], lng: town[2] };
     const street = streetOf(name);
-    let hit = null;
-    if (street) {
+    let hit = null, tried = !street;
+    if (street && lookups > 0) {
+      lookups--;
       try {
         // The structured search is exact; the free-text one forgives a missing street type or odd spelling.
         hit = (await nominatim({ street, city: town[0] })) ?? (await nominatim({ q: `${street}, ${town[0]}` }));
         refused = 0;
+        tried = true;
       } catch (e) {
-        // Left unplaced, so the next night tries again; a run of refusals means Nominatim wants a break.
+        // Left at the town centre, so the next night tries again; a run of refusals means Nominatim wants a break.
         console.log(`skipped ${id}: ${e.message}`);
-        if (++refused >= 5) break;
-        continue;
+        if (++refused >= 5) lookups = 0;
       }
     }
     // A hit far from the town is another street with the same name.
     const ok = !!hit && km(hit, centre) < 25;
     if (ok) precise++;
     const p = ok ? hit : centre;
-    out.push(`${id},${p.lat.toFixed(6)},${p.lng.toFixed(6)},${ok}\n`);
+    out.push(`${id},${p.lat.toFixed(6)},${p.lng.toFixed(6)},${ok || tried ? ok : ''}\n`);
   }
   writeFileSync(outPath, out.join(''));
   console.log(`placed ${out.length} shops, ${precise} at their street address`);

@@ -27,4 +27,6 @@ test('toMatches keeps comparable picks once and works out the price per litre', 
   assert.deepEqual(reference, { amount: 1, unit: 'l', base: 'l', unit_price_minor: 178, currency: 'EUR' });
   assert.deepEqual(matches.map((m) => m.ids), [[1, 2], [3]]);
   assert.deepEqual(toMatches(null, list, 178, 'EUR'), { reference: null, matches: [] });
+  // No size for the shopper's package: every pick is kept, none can be compared.
+  assert.equal(toMatches({ ...picked, reference: null }, list, 178, 'EUR').matches.length, 3);
 });

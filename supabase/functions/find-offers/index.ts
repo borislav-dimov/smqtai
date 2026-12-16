@@ -11,9 +11,15 @@ import { UNITS } from '../_shared/units.ts';
 const MONTH = 30 * 86_400_000;
 const Body = z.object({ item_key: z.string().min(1).max(300) });
 const Size = { amount: z.number().positive().max(1e6), unit: z.enum(UNITS) };
+const Match = z.object({ n: z.number().int().min(0), same_product: z.boolean(), ...Size });
+// One odd pick (a size of 0, say) drops that pick, not the whole answer.
+const keep = (m: unknown) => {
+  const r = Match.safeParse(m);
+  return r.success ? [r.data] : [];
+};
 const Picked = z.object({
-  reference: z.object(Size),
-  matches: z.array(z.object({ n: z.number().int().min(0), same_product: z.boolean(), ...Size })).max(60),
+  reference: z.object(Size).nullable().catch(null),
+  matches: z.array(z.unknown()).transform((all) => all.flatMap(keep).slice(0, 60)),
 });
 
 serve('find-offers', async (req) => {
@@ -31,15 +37,14 @@ serve('find-offers', async (req) => {
   const { data: candidates, error } = await db.rpc('price_candidates', { p_query: key });
   if (error) throw error;
   const list = (candidates ?? []) as Candidate[];
+  // Nothing alike in the shops: not cached, so the next day's prices are searched again.
+  if (!list.length) return json({ matches: [], reference: null, checked_at: new Date().toISOString() });
 
-  let picked = null;
-  if (list.length) {
-    const { data } = await gemini([{ text: matchPrompt(item.item_key, list) }], MATCH_SCHEMA);
-    const parsed = Picked.safeParse(data);
-    if (!parsed.success) throw new Error('find-offers: unexpected model output');
-    picked = parsed.data;
-  }
-  const { matches, reference } = toMatches(picked, list, item.last_unit_price_minor, item.currency);
+  // The lite model steps in when the main one is busy or down.
+  const { data } = await gemini([{ text: matchPrompt(item.item_key, list) }], MATCH_SCHEMA, { models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'] });
+  const parsed = Picked.safeParse(data);
+  if (!parsed.success) throw new Error('find-offers: unexpected model output');
+  const { matches, reference } = toMatches(parsed.data, list, item.last_unit_price_minor, item.currency);
 
   const row = { owner_id: userId, item_key: key, matches, reference, checked_at: new Date().toISOString() };
   const { error: saveErr } = await db.from('product_matches').upsert(row, { onConflict: 'owner_id,item_key' });

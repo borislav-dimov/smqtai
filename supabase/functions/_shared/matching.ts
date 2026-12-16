@@ -2,7 +2,7 @@
 import { perUnit, UNITS, type Unit } from './units.ts';
 
 export type Candidate = { name: string; ids: number[] };
-export type Picked = { reference: { amount: number; unit: Unit }; matches: { n: number; same_product: boolean; amount: number; unit: Unit }[] };
+export type Picked = { reference: { amount: number; unit: Unit } | null; matches: { n: number; same_product: boolean; amount: number; unit: Unit }[] };
 
 const size = (what: string) => ({
   amount: { type: 'number', description: `size of ${what}, e.g. 500 for 500 ml` },
@@ -47,8 +47,8 @@ export const matchPrompt = (product: string, list: Candidate[]) =>
 
 /** The picks as stored matches, plus the shopper's price per kg / l / piece; picks that can't be compared are dropped. */
 export function toMatches(picked: Picked | null, list: Candidate[], paidMinor: number, currency: string) {
-  const ref = picked && perUnit(paidMinor, picked.reference.amount, picked.reference.unit);
-  const reference = picked && ref ? { ...picked.reference, base: ref.base, unit_price_minor: ref.minor, currency } : null;
+  const ref = picked?.reference && perUnit(paidMinor, picked.reference.amount, picked.reference.unit);
+  const reference = picked?.reference && ref ? { ...picked.reference, base: ref.base, unit_price_minor: ref.minor, currency } : null;
   const seen = new Set<number>();
   const matches = (picked?.matches ?? []).flatMap((m) => {
     const c = list[m.n];
