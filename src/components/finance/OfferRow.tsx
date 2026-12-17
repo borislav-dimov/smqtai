@@ -1,17 +1,17 @@
 import { Map as MapIcon, MapPinned, Navigation, Route } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ListRow } from '@/components/ui/ListRow';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
-import type { Offer } from '@/features/offers/offers';
+import type { Offer, Store } from '@/features/offers/offers';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale } from '@/lib/money';
 import { radius, space, useColors } from '@/theme';
 
 /** Links that open the shop in each maps app: at its pin when the street address is known, otherwise by name. */
-function mapLinks(o: Offer, other: string) {
+function mapLinks(o: Place, other: string) {
   const { lat, lng, precise, name } = o.store;
   const exact = !!precise && lat !== null && lng !== null;
   const ll = `${lat},${lng}`;
@@ -38,23 +38,23 @@ function mapLinks(o: Offer, other: string) {
   return links;
 }
 
-/** A sheet with the shop and the maps apps it can open in; shown while `offer` is set. */
-export function MapsSheet({ offer, onClose }: { offer: Offer | null; onClose: () => void }) {
-  const { t, lang } = useT();
+type Place = { store: Store; chain: string };
+
+/** A sheet with the shop, what it sells (`children`) and the maps apps it can open in; shown while `place` is set. */
+export function MapsSheet({ place, onClose, children }: { place: Place | null; onClose: () => void; children?: ReactNode }) {
+  const { t } = useT();
   const c = useColors();
   // Keeps the shop on screen while the sheet slides away.
-  const [shown, setShown] = useState(offer);
-  if (offer && offer !== shown) setShown(offer);
-  const o = offer ?? shown;
+  const [shown, setShown] = useState({ place, children });
+  if (place && place !== shown.place) setShown({ place, children });
+  const o = place ?? shown.place;
   if (!o) return null;
   const links = mapLinks(o, t('offers.otherApp'));
   return (
-    <BottomSheet visible={!!offer} onClose={onClose} title={o.chain}>
+    <BottomSheet visible={!!place} onClose={onClose} title={o.chain}>
       <View style={styles.sheet}>
         <Text color="textSecondary">{o.store.name}</Text>
-        <Text variant="callout" numeric style={styles.sheetPrice}>
-          {`${formatMoney(o.unit_price_minor, 'EUR', lang)}/${t(`unit.${o.base}`)}  ·  ${o.name}`}
-        </Text>
+        {place ? children : shown.children}
         <Text variant="footnote" color="textSecondary" style={styles.openIn}>
           {t('offers.openIn')}
         </Text>
@@ -78,6 +78,23 @@ export function MapsSheet({ offer, onClose }: { offer: Offer | null; onClose: ()
   );
 }
 
+/** "350 m" or "2.4 km". */
+export function distanceText(km: number, t: ReturnType<typeof useT>['t'], lang: ReturnType<typeof useT>['lang']) {
+  return km < 1
+    ? t('offers.m', { m: Math.max(50, Math.round((km * 1000) / 50) * 50) })
+    : t('offers.km', { km: new Intl.NumberFormat(intlLocale(lang), { maximumFractionDigits: 1 }).format(km) });
+}
+
+/** The offer's price per kg / l / piece and the product, for the maps sheet. */
+export function OfferPrice({ offer: o }: { offer: Offer }) {
+  const { t, lang } = useT();
+  return (
+    <Text variant="callout" numeric style={styles.sheetPrice}>
+      {`${formatMoney(o.unit_price_minor, 'EUR', lang)}/${t(`unit.${o.base}`)}  ·  ${o.name}`}
+    </Text>
+  );
+}
+
 /** One shop selling the product for less: what it costs there, how far it is, and the saving per package. */
 export function OfferRow({ offer: o, n, selected }: { offer: Offer; n?: number; selected?: boolean }) {
   const { t, lang } = useT();
@@ -86,12 +103,7 @@ export function OfferRow({ offer: o, n, selected }: { offer: Offer; n?: number; 
   const money = (m: number) => formatMoney(m, 'EUR', lang);
   const unit = (u: string) => t(`unit.${u as 'kg'}`);
   const size = `${Number(o.amount.toFixed(3))} ${unit(o.unit)}`;
-  const distance =
-    o.km === null
-      ? null
-      : o.km < 1
-        ? t('offers.m', { m: Math.max(50, Math.round((o.km * 1000) / 50) * 50) })
-        : t('offers.km', { km: new Intl.NumberFormat(intlLocale(lang), { maximumFractionDigits: 1 }).format(o.km) });
+  const distance = o.km === null ? null : distanceText(o.km, t, lang);
 
   return (
     <>
@@ -134,7 +146,9 @@ export function OfferRow({ offer: o, n, selected }: { offer: Offer; n?: number; 
         </View>
         <Navigation size={16} color={c.textSecondary} />
       </SpringPressable>
-      <MapsSheet offer={open ? o : null} onClose={() => setOpen(false)} />
+      <MapsSheet place={open ? o : null} onClose={() => setOpen(false)}>
+        <OfferPrice offer={o} />
+      </MapsSheet>
     </>
   );
 }

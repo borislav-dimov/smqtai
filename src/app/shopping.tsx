@@ -88,6 +88,7 @@ export default function Shopping() {
               ))}
             </View>
           )}
+          {list.some((i) => !i.done) && <PrimaryButton title={t('shopping.cheapest')} onPress={() => router.push('/basket')} style={styles.clear} />}
           {list.some((i) => i.done) && <PrimaryButton title={t('shopping.clear')} variant="secondary" onPress={() => run({ type: 'clear' })} style={styles.clear} />}
         </>
       )}

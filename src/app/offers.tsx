@@ -4,7 +4,7 @@ import { MapPin, Store } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MapsSheet, OfferRow } from '@/components/finance/OfferRow';
+import { MapsSheet, OfferPrice, OfferRow } from '@/components/finance/OfferRow';
 import { StoreMap, type Pin } from '@/components/finance/StoreMap';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
@@ -118,7 +118,9 @@ export default function OffersScreen() {
           </ScrollView>
         </>
       )}
-      <MapsSheet offer={sheet ? picked : null} onClose={() => setSheet(false)} />
+      <MapsSheet place={sheet ? picked : null} onClose={() => setSheet(false)}>
+        {picked && <OfferPrice offer={picked} />}
+      </MapsSheet>
     </ScreenContainer>
   );
 }

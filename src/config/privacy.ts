@@ -4,7 +4,7 @@ import { brand } from './brand.ts';
 type Section = { title: string; body: string };
 
 // Describes what the code really does. Update it, and `privacyUpdated`, when data starts going somewhere new.
-export const privacyUpdated = '2026-12-16';
+export const privacyUpdated = '2026-12-17';
 
 const { name } = brand;
 
@@ -36,7 +36,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
         body: [
           'The smart features use Google’s Gemini service. It receives only what each one needs:',
           '• Scanning: the receipt photo or PDF.',
-          '• Cheaper offers: only the product’s name. Your location stays out of it: the app looks up shops near you in the official price list itself.',
+          '• Cheaper offers and the cheapest shop for your shopping list: only the product names. Your location stays out of it: the app looks up shops near you in the official price list itself.',
           '• Monthly summary: product names and percentages, without amounts.',
           '• Assistant: your question, your purchases from the last 12 months with amounts, your budgets, repeating expenses, city and country.',
           'Your name and email are not added to these requests. Google handles the data under its Gemini API terms and may process it outside your country. When an answer needs a web search, Google keeps the request and the answer for 30 days.',
@@ -98,7 +98,7 @@ export const privacy: Record<Language, { intro: string; sections: Section[] }> =
         body: [
           'Умните функции използват услугата Gemini на Google. Тя получава само нужното за всяка от тях:',
           '• Сканиране: снимката или PDF файла на бележката.',
-          '• По-евтини оферти: само името на продукта. Местоположението ви не участва: приложението само търси магазините около вас в официалния списък с цени.',
+          '• По-евтини оферти и най-евтиният магазин за списъка за пазаруване: само имената на продуктите. Местоположението ви не участва: приложението само търси магазините около вас в официалния списък с цени.',
           '• Месечен обзор: имена на продукти и проценти, без суми.',
           '• Асистент: въпроса ви, покупките ви от последните 12 месеца със сумите, бюджетите, повтарящите се разходи, града и държавата ви.',
           'Името и имейлът ви не се добавят към тези заявки. Google обработва данните според условията на Gemini API и може да го прави извън вашата държава. Когато за отговора е нужно търсене в интернет, Google пази заявката и отговора 30 дни.',

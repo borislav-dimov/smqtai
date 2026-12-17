@@ -28,7 +28,7 @@ cp .env.example .env    # then fill in the two EXPO_PUBLIC_ values
 2. Deploy the functions and set the Gemini key (server-side only, never in `.env`):
    ```bash
    supabase secrets set GEMINI_API_KEY=your-key        # optional: GEMINI_MODEL (default gemini-3.8-flash)
-   supabase functions deploy delete-account scan-receipt find-offers monthly-recap assistant
+   supabase functions deploy delete-account scan-receipt find-offers find-basket monthly-recap assistant
    ```
    `scan-receipt` reads uploaded receipt photos; `find-offers` uses Google Search grounding to look for cheaper prices on products bought on 3+ receipts in 90 days (cached 7 days per product); `monthly-recap` writes a short summary of a finished month from percentages and product names, never amounts (stored per month); `assistant` answers questions in the chat from the last 12 months of purchases, amounts included, and Google Search (nothing is stored).
    It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the Edge runtime. They are never in the app.
@@ -93,7 +93,7 @@ Every night `.github/workflows/prices.yml` downloads the previous day's prices f
 
 Then it puts every new shop on the map (`scripts/prices/geocode.mjs`) at the centre of its town, from `scripts/prices/towns.json` (OpenStreetMap places by ЕКАТТЕ code, © OpenStreetMap contributors, ODbL), and looks up the street addresses of up to 700 shops a night through OpenStreetMap's Nominatim, at one request a second.
 
-The app's cheaper offers (`find-offers`, `src/features/offers/`) use this data: the database lists official product names that look like the user's product (`price_candidates`, pg_trgm), Gemini picks the same product or one of the same kind (cached 30 days), and the app reads today's prices in shops within 15 km and shows them in a list and on a MapLibre vector map with OpenFreeMap's styles (Liberty in light mode, Dark in dark mode, no key), where a shop opens in Google Maps, Apple Maps, Waze or another maps app.
+The app's cheaper offers (`find-offers`, `src/features/offers/`) use this data: the database lists official product names that look like the user's product (`price_candidates`, pg_trgm), Gemini picks the same product or one of the same kind (cached 30 days), and the app reads today's prices in shops within 15 km and shows them in a list and on a MapLibre vector map with OpenFreeMap's Liberty style (no key; nearby pins merge into a count until you zoom in), where a shop opens in Google Maps, Apple Maps, Waze or another maps app.
 
 ## Test account
 
@@ -117,7 +117,7 @@ src/lib/            supabase client (chunked SecureStore session), i18n, money, 
 src/locales/        en.ts, bg.ts (bg is type-checked against en, so a missing key fails tsc)
 src/stores/prefs.ts Zustand + AsyncStorage: onboarding flag, language, theme (non-sensitive only)
 src/theme/          colour tokens, type scale, spacing
-supabase/           migrations, functions (delete-account, scan-receipt, find-offers, monthly-recap, assistant), tests/rls-check.mjs
+supabase/           migrations, functions (delete-account, scan-receipt, find-offers, find-basket, monthly-recap, assistant), tests/rls-check.mjs
 ```
 
 ## Money rules

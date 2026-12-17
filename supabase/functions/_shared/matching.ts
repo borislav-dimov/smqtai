@@ -14,7 +14,7 @@ export const MATCH_SCHEMA = {
   properties: {
     reference: {
       type: 'object',
-      description: "the package the shopper bought, read from the product name; 1 kg if it is sold by weight, 1 pc if no size is given",
+      description: 'the package the shopper buys, read from the product name; 1 kg if it is sold by weight; with no size in the name, the usual package of this kind among the shop products',
       properties: size('that package'),
       required: ['amount', 'unit'],
     },
@@ -45,10 +45,21 @@ export const matchPrompt = (product: string, list: Candidate[]) =>
     'Give each pick its package size, read from its name.',
   ].join('\n');
 
+// Bulgarian letters for Latin ones, longest first, so "coca-cola" also finds "Кока-Кола" in the official list.
+const LATIN: [RegExp, string][] = [
+  [/sht/g, 'щ'], [/sch/g, 'ш'], [/sh/g, 'ш'], [/ch/g, 'ч'], [/zh/g, 'ж'], [/ts/g, 'ц'], [/yu/g, 'ю'], [/ya/g, 'я'], [/ph/g, 'ф'], [/th/g, 'т'],
+  [/ck/g, 'к'], [/oo/g, 'у'], [/ee/g, 'и'], [/c(?=[eiy])/g, 'с'], [/x/g, 'кс'], [/j/g, 'дж'], [/([a-z])\1/g, '$1'],
+];
+const LETTER: Record<string, string> = {
+  a: 'а', b: 'б', c: 'к', d: 'д', e: 'е', f: 'ф', g: 'г', h: 'х', i: 'и', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', q: 'к', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', w: 'в', y: 'и', z: 'з',
+};
+export const toCyrillic = (name: string) => LATIN.reduce((s, [from, to]) => s.replace(from, to), name.toLowerCase()).replace(/[a-z]/g, (l) => LETTER[l]);
+
 /** The picks as stored matches, plus the shopper's price per kg / l / piece; picks that can't be compared are dropped. */
-export function toMatches(picked: Picked | null, list: Candidate[], paidMinor: number, currency: string) {
-  const ref = picked?.reference && perUnit(paidMinor, picked.reference.amount, picked.reference.unit);
-  const reference = picked?.reference && ref ? { ...picked.reference, base: ref.base, unit_price_minor: ref.minor, currency } : null;
+export function toMatches(picked: Picked | null, list: Candidate[], paidMinor: number | null, currency: string | null) {
+  const ref = picked?.reference && perUnit(paidMinor ?? 0, picked.reference.amount, picked.reference.unit);
+  // Without a price paid (a product only on the shopping list) the size is still kept, for the basket.
+  const reference = picked?.reference && ref ? { ...picked.reference, base: ref.base, unit_price_minor: paidMinor === null ? null : ref.minor, currency } : null;
   const seen = new Set<number>();
   const matches = (picked?.matches ?? []).flatMap((m) => {
     const c = list[m.n];
