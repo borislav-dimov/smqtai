@@ -161,8 +161,9 @@ function BasketRow({ basket: b, n, selected, onPress }: { basket: Basket; n: num
 const styles = StyleSheet.create({
   loading: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xl },
   map: { marginTop: space.lg },
-  list: { flex: 1, marginHorizontal: -space.xl },
-  body: { gap: space.sm, paddingTop: space.lg, paddingHorizontal: space.xl },
+  // The gap under the map is outside the scrolling list, so rows never slide up against the map.
+  list: { flex: 1, marginHorizontal: -space.xl, marginTop: space.lg },
+  body: { gap: space.sm, paddingHorizontal: space.xl },
   notice: { gap: space.md, padding: space.md, borderRadius: 14, marginTop: space.lg },
   noticeText: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   flex: { flex: 1, gap: 2 },

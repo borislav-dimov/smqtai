@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matchPrompt, toCyrillic, toMatches } from './matching.ts';
+import { matchPrompt, toCyrillic, toLatin, toMatches } from './matching.ts';
 
 const list = [
   { name: 'МЛЯКО ПРЯСНО ВЕРЕЯ 3% 1 Л', ids: [1, 2] },
@@ -41,4 +41,10 @@ test('toCyrillic spells Latin brand names the Bulgarian way', () => {
   assert.equal(toCyrillic('nescafe classic'), 'нескафе класик');
   assert.equal(toCyrillic('Schweppes'), 'швепес');
   assert.equal(toCyrillic('мляко Olympus'), 'мляко олимпус');
+});
+
+test('toLatin spells Bulgarian brand names in Latin letters', () => {
+  assert.equal(toLatin('Доритос'), 'doritos');
+  assert.equal(toLatin('Фанта портокал 2л'), 'fanta portokal 2l');
+  assert.equal(toLatin('яйца'), 'yaytsa');
 });

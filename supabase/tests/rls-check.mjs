@@ -130,6 +130,9 @@ await db.exec(`reset role; insert into price_stores (chain_id, chain, town, name
   insert into store_prices select s.id, p.id, 149, null from price_stores s, price_products p;`);
 check((await as(B, `select count(*)::int n from store_prices`)).rows[0].n === 1, 'B reads official prices');
 check((await as(B, `select ids from price_candidates('прясно мляко 1 л')`)).rows.length === 0 && (await as(B, `select ids from price_candidates('milk')`)).rows.length === 1, 'price_candidates finds similar names');
+await db.exec(`reset role; insert into price_products (chain_id, code, name, last_seen) select '111111111', g::text, 'Яйца ' || g, current_date from generate_series(1, 200) g;
+  insert into price_products (chain_id, code, name, last_seen) values ('131071587', '2', 'Яйца кокоши размер M 10 броя в кутия', current_date);`);
+check((await as(B, `select name from price_candidates('яйца')`)).rows.some((r) => r.name.startsWith('Яйца кокоши')), 'price_candidates keeps every chain');
 await db.exec(`reset role; set role anon;`);
 try { await db.query(`select * from price_candidates('milk')`); check(false, 'anon price_candidates'); } catch { console.log('ok blocked: anon price_candidates'); }
 await expectFail(A, `update store_prices set price_minor = 1`, 'A changes an official price');

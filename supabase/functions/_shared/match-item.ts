@@ -4,10 +4,12 @@
 import { z } from 'npm:zod@4';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { gemini } from './common.ts';
-import { MATCH_SCHEMA, matchPrompt, toCyrillic, toMatches, type Candidate } from './matching.ts';
+import { MATCH_SCHEMA, matchPrompt, toCyrillic, toLatin, toMatches, type Candidate } from './matching.ts';
 import { UNITS } from './units.ts';
 
 const MONTH = 30 * 86_400_000;
+/** As many names as price_candidates gives. */
+const MAX = 150;
 const Size = { amount: z.number().positive().max(1e6), unit: z.enum(UNITS) };
 const Match = z.object({ n: z.number().int().min(0), same_product: z.boolean(), ...Size });
 // One odd pick (a size of 0, say) drops that pick, not the whole answer.
@@ -17,7 +19,7 @@ const keep = (m: unknown) => {
 };
 const Picked = z.object({
   reference: z.object(Size).nullable().catch(null),
-  matches: z.array(z.unknown()).transform((all) => all.flatMap(keep).slice(0, 60)),
+  matches: z.array(z.unknown()).transform((all) => all.flatMap(keep).slice(0, MAX)),
 });
 
 /** The latest price the user paid for the product, when they buy it regularly. */
@@ -45,22 +47,22 @@ export async function matchItem(db: SupabaseClient, userId: string, key: string,
   return { matches, reference, checked_at: row.checked_at };
 }
 
-/** Official names that look like the product's; a name with Latin letters is also searched in Cyrillic. */
+/** Official names that look like the product's, searched in both Latin and Cyrillic letters. */
 async function candidates(db: SupabaseClient, key: string): Promise<Candidate[]> {
-  const queries = /[a-z]/i.test(key) ? [key, toCyrillic(key)] : [key];
+  const queries = [...new Set([key, toCyrillic(key), toLatin(key)])];
   const found = await Promise.all(queries.map((q) => db.rpc('price_candidates', { p_query: q })));
   const lists = found.map(({ data, error }) => {
     if (error) throw error;
     return (data ?? []) as Candidate[];
   });
-  // Taken in turns from each search, so one can't crowd the other out of the 60.
+  // Taken in turns from each search, so one can't crowd the other out of the list.
   const seen = new Set<string>();
   const out: Candidate[] = [];
-  for (let i = 0; i < 60; i++)
+  for (let i = 0; i < MAX; i++)
     for (const c of lists.map((l) => l[i]))
       if (c && !seen.has(c.name.toLowerCase())) {
         seen.add(c.name.toLowerCase());
         out.push(c);
       }
-  return out.slice(0, 60);
+  return out.slice(0, MAX);
 }

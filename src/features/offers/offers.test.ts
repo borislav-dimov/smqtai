@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { around, chainName, km, pickOffers, type Match, type PriceRow, type Reference } from './offers.ts';
+import { around, chainName, fewPerChain, km, pickOffers, type Match, type PriceRow, type Reference } from './offers.ts';
 
 const sofia = { lat: 42.6977, lng: 23.3217 };
 const store = (id: number, chain: string, lat: number | null, precise = true) => ({ id, chain, name: `Shop ${id}`, lat, lng: lat === null ? null : 23.3217, precise });
@@ -59,4 +59,10 @@ test('pickOffers without a comparable price lists every match', () => {
   const rows: PriceRow[] = [{ product_id: 1, price_minor: 300, promo_minor: null, store: store(1, 'B', 42.7) }];
   assert.equal(pickOffers(rows, [milk], ref, null, sofia)[0].save_minor, null);
   assert.equal(pickOffers(rows, [milk], ref, 178, sofia).length, 0);
+});
+
+test('fewPerChain keeps the first shops of each chain so one chain cannot fill the list', () => {
+  const shops = ['Lidl', 'Lidl', 'Billa', 'Lidl', 'Lidl', 'Kaufland', 'Billa'].map((chain, id) => ({ id, chain }));
+  assert.deepEqual(fewPerChain(shops).map((s) => s.id), [0, 1, 2, 3, 5, 6]);
+  assert.deepEqual(fewPerChain(shops, 1).map((s) => s.id), [0, 2, 5]);
 });

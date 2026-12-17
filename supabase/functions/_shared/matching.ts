@@ -55,6 +55,13 @@ const LETTER: Record<string, string> = {
 };
 export const toCyrillic = (name: string) => LATIN.reduce((s, [from, to]) => s.replace(from, to), name.toLowerCase()).replace(/[a-z]/g, (l) => LETTER[l]);
 
+// And the other way, so "доритос" also finds "Doritos".
+const CYR: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's',
+  т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sht', ъ: 'a', ь: 'y', ю: 'yu', я: 'ya',
+};
+export const toLatin = (name: string) => name.toLowerCase().replace(/[а-я]/g, (l) => CYR[l] ?? l);
+
 /** The picks as stored matches, plus the shopper's price per kg / l / piece; picks that can't be compared are dropped. */
 export function toMatches(picked: Picked | null, list: Candidate[], paidMinor: number | null, currency: string | null) {
   const ref = picked?.reference && perUnit(paidMinor ?? 0, picked.reference.amount, picked.reference.unit);

@@ -12,6 +12,7 @@ import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
+import { usePrepareBasket } from '@/features/offers/api';
 import { useProducts } from '@/features/receipts/api';
 import { capital, type Product } from '@/features/receipts/products';
 import { useChangeShopping, useShoppingList } from '@/features/shopping/api';
@@ -27,6 +28,8 @@ export default function Shopping() {
   const q = useShoppingList();
   const products = useProducts().data ?? [];
   const change = useChangeShopping();
+  // Matches what's left to buy in the background, so "Find the cheapest shop" opens fast.
+  usePrepareBasket((q.data ?? []).filter((i) => !i.done).map((i) => i.name));
   const [text, setText] = useState('');
 
   const list = q.data ?? [];

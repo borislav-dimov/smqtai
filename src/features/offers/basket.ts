@@ -1,5 +1,5 @@
 import type { PackUnit } from '@/types/db';
-import { chainName, km, RADIUS_KM, type Match, type Point, type PriceRow, type Store } from './offers.ts';
+import { chainName, fewPerChain, km, RADIUS_KM, type Match, type Point, type PriceRow, type Store } from './offers.ts';
 
 /** A product on the shopping list with the official products that match it and the package size to price it at. */
 export type BasketItem = { name: string; matches: Match[]; size: { amount: number; unit: PackUnit } | null };
@@ -36,7 +36,7 @@ export function pickBaskets(items: BasketItem[], rows: PriceRow[], here: Point):
         shop.best.set(i, { item: it.name, product: m.name, amount: m.amount, unit: m.unit, price_minor: price, cost_minor: cost, on_sale: r.promo_minor !== null });
     }
   }
-  return [...shops.values()]
+  const sorted = [...shops.values()]
     .map((s) => ({
       store: s.store,
       chain: chainName(s.store.chain),
@@ -46,6 +46,6 @@ export function pickBaskets(items: BasketItem[], rows: PriceRow[], here: Point):
       // Products no shop's official prices have are said once on the screen, not under every shop.
       missing: items.flatMap((it, i) => (s.best.has(i) || !it.matches.length ? [] : it.name)),
     }))
-    .sort((a, b) => b.picks.length - a.picks.length || a.total_minor - b.total_minor || a.km - b.km)
-    .slice(0, 10);
+    .sort((a, b) => b.picks.length - a.picks.length || a.total_minor - b.total_minor || a.km - b.km);
+  return fewPerChain(sorted).slice(0, 10);
 }

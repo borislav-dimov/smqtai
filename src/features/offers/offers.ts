@@ -48,6 +48,18 @@ export function around(p: Point, r: number) {
   return { south: p.lat - dLat, north: p.lat + dLat, west: p.lng - dLng, east: p.lng + dLng };
 }
 
+/**
+ * The first `n` shops of each chain, in order. A chain's own brand costs the same in all its shops, so without this
+ * its 30 shops nearby would fill the whole list and hide every other chain.
+ */
+export function fewPerChain<T extends { chain: string }>(sorted: T[], n = 3) {
+  const seen = new Map<string, number>();
+  return sorted.filter((o) => {
+    seen.set(o.chain, (seen.get(o.chain) ?? 0) + 1);
+    return seen.get(o.chain)! <= n;
+  });
+}
+
 export const chainName = (chain: string) => chain.replace(/\s*\(.*\)\s*$/, '').trim() || chain;
 
 /**
@@ -88,5 +100,5 @@ export function pickOffers(rows: PriceRow[], matches: Match[], ref: Reference | 
     const seen = best.get(key);
     if (!seen || unit < seen.unit_price_minor || (unit === seen.unit_price_minor && (offer.km ?? Infinity) < (seen.km ?? Infinity))) best.set(key, offer);
   }
-  return [...best.values()].sort((a, b) => a.unit_price_minor - b.unit_price_minor || (a.km ?? Infinity) - (b.km ?? Infinity)).slice(0, 30);
+  return fewPerChain([...best.values()].sort((a, b) => a.unit_price_minor - b.unit_price_minor || (a.km ?? Infinity) - (b.km ?? Infinity))).slice(0, 30);
 }
